@@ -3,33 +3,27 @@
 All notable changes to Enjin Governance. Versions follow
 [semantic versioning](https://semver.org/); dates are UTC.
 
-## Unreleased
+## 2.0.8 - 2026-12-01
 
-Hardening after a security scan of production on 29 November to
-1 December 2026, which reached nothing. **Apply migration `016` before
-deploying.**
-
-- **Uploads fail closed:** an upload whose automatic check times out, hits
-  a rate limit or server error, crashes, meets a broken setup or runs on a
-  server that can't read the settings is held for a moderator instead of
-  posted unchecked. Only an `allow` verdict, or checks switched off, posts
-  a file.
-- **Withheld files leave their public key:** a held, hidden or removed
-  file and its thumbnail move to an unguessable `quarantine/` key, so the
-  bucket's public URL can't serve them either, and move back when a
-  moderator lets them through (migration `016`, checked on the Status tab).
-- **Files are named after what they are:** the extension of the bucket
-  key, the listed name and the download name follow the type read from
-  the bytes, so a PDF called `evil.html` becomes `evil.pdf`.
-- **Moderators check a PDF before opening it:** the queue shows what a
-  file may do when opened (scripts, automatic actions, embedded files and
-  more), "View in browser" asks first, and "Download" saves it as an
-  attachment.
-- **Uploads are limited per IP** as well as per account; sign-in refuses
-  Substrate's development accounts (//Alice to //Ferdie), whose seed is
-  public; an escaped slash in an API path answers 400 instead of 500; and
-  a proposal's JSON is read from the bucket by key, not through the
-  bucket's public URL.
+- **Uploads wait for a moderator when the check can't decide:** if the
+  automatic content check times out, is rate-limited or fails for any other
+  reason, the file is held for a moderator instead of being published. Only
+  a clear "allow" publishes a file.
+- **Held and hidden files are locked away:** a file moderators hold or hide
+  moves out of public reach, including the storage provider's own link, and
+  comes back when they approve it.
+- **Moderators see what a PDF does before opening it:** the queue lists
+  scripts, automatic actions, embedded files and the like, asks before
+  opening, and a download saves the file under its real type.
+- **Files are named after what they are:** a file can't carry another
+  type's extension in its link, its listing or its download.
+- **Smaller hardening:** uploads are limited per connection as well as per
+  wallet, sign-in refuses Substrate's public development accounts, malformed
+  API paths get a plain 400, and proposal files are read straight from
+  storage.
+- **Long call names wrap:** a call such as
+  `whitelist.dispatchWhitelistedCallWithPreimage` stays inside its card on
+  a phone.
 
 ## 2.0.7 - 2026-11-25
 
