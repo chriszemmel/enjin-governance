@@ -553,6 +553,49 @@ describe("automatic check", () => {
     expect(logged).not.toContain("passport")
   })
 
+  it("lets moderators see what a held PDF may do before opening it, and download it safely", async () => {
+    ai.next = verdict("review")
+    const evil = Buffer.from(
+      "%PDF-1.7\n<< /Type /Page >>\n<< /OpenAction << /S /JavaScript /JS (app.alert(1)) >> >>\n%%EOF\n",
+    )
+    const a = await answer(
+      await upload(PID, { bytes: evil, name: "evil.html", type: "application/pdf" }),
+    )
+    expect(a.moderation).toBe("blurred")
+    const media = (mode: string) =>
+      MEDIA(
+        new NextRequest(
+          `https://gov.test/api/moderation/media?key=${encodeURIComponent(a.bucket_key)}${mode}`,
+        ),
+      )
+    expect((await media("&inspect=1")).status).toBe(403)
+    signIn(MOD)
+
+    const info = await media("&inspect=1")
+    expect(info.status).toBe(200)
+    expect(info.headers.get("cache-control")).toBe("private, no-store")
+    expect(await info.json()).toEqual({
+      ok: true,
+      name: "evil.pdf",
+      content_type: "application/pdf",
+      size_bytes: evil.byteLength,
+      risks: [
+        { id: "javascript", label: "Contains JavaScript", severe: true },
+        { id: "auto_action", label: "Runs an action when opened", severe: false },
+      ],
+    })
+
+    const download = await media("&download=1")
+    expect(download.status).toBe(200)
+    expect(download.headers.get("content-disposition")).toBe('attachment; filename="evil.pdf"')
+    expect(download.headers.get("content-type")).toBe("application/pdf")
+    expect(download.headers.get("x-content-type-options")).toBe("nosniff")
+    expect(Buffer.from(await download.arrayBuffer()).equals(evil)).toBe(true)
+
+    const view = await media("")
+    expect(view.headers.get("content-disposition")).toBe('inline; filename="evil.pdf"')
+  })
+
   it("holds a clear violation instead of rejecting it when admins chose that", async () => {
     scanWith({ onClearViolation: "hold" })
     ai.next = verdict("block")

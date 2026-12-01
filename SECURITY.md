@@ -298,6 +298,12 @@ deposits panel on `/account` guards against that
   its public key into `quarantine/<128 random bits>/`, so the bucket's own
   public URL can't serve it either; it moves back if a moderator lets it
   through, and is deleted from both places with the file or its draft.
+- Moderators never open a withheld PDF by accident. The queue first shows
+  what it is and what it may do when opened, from a byte scan on the
+  server (JavaScript, automatic actions, launch, embedded files,
+  encryption, XFA, rich media, hidden object streams). "View in browser"
+  asks first and warns again; "Download" saves it under the extension of
+  what it really is.
 - Uploads fail closed: only an `allow` verdict, or checks switched off,
   stores a file visibly. An upload that cannot be checked - an outage of
   the checking service (timeout, rate limit, server error), a crash, an

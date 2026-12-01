@@ -7,6 +7,7 @@ import { toast } from "sonner"
 import { Nav } from "@/components/layout/nav"
 import { Footer } from "@/components/layout/footer"
 import { BackupPanel } from "@/components/moderation/backup-panel"
+import { FileReview } from "@/components/moderation/file-review"
 import { ScanSettingsPanel } from "@/components/moderation/scan-settings-panel"
 import { ScanHealthBanner, StatusPanel } from "@/components/moderation/status-panel"
 import { useActiveChain } from "@/lib/chain/use-chain"
@@ -319,15 +320,8 @@ function DetailPanel({ item, role }: { item: QueueItem; role: "moderator" | "adm
         </div>
       )}
       {item.target_type === "attachment" && !item.attachment_type?.startsWith("image/") && (
-        <a
-          href={`/api/moderation/media?key=${encodeURIComponent(item.target_id)}`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-1.5 text-sm text-primary"
-        >
-          <FileText className="w-4 h-4" />
-          Open the file
-        </a>
+        // Not a link that opens it: what it is first, then view or download.
+        <FileReview key={item.target_id} fileKey={item.target_id} />
       )}
       {item.target_type === "comment" && (
         <blockquote className="rounded-xl border border-border bg-surface-1 p-3 text-sm whitespace-pre-wrap [overflow-wrap:anywhere]">
