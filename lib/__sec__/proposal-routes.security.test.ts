@@ -647,4 +647,31 @@ describe("proposal JSON", () => {
     auth.user = null
     expect((await get(VICTIM_ID)).status).not.toBe(404) // on chain: public
   })
+
+  it("reads the file from the bucket by key, never by fetching the bucket's public URL", async () => {
+    const id = "66666666-6666-4666-8666-666666666666"
+    const key = `proposals/${NET}/${id}/proposal-0123456789abcdef.json`
+    db.seedProposal({
+      id,
+      network: NET,
+      proposer_address: VICTIM,
+      status: "on_chain",
+      json_key: proposalJsonKey(NET, id),
+      // Filed before the app served /r: the record pins the r2.dev URL.
+      json_url: `https://pub-0000.r2.dev/${key}`,
+    })
+    bucketMod.bucket.set(key, { body: '{"v":1}', contentType: "application/json" })
+    const fetchSpy = vi.fn(async () => {
+      throw new Error("no network")
+    })
+    vi.stubGlobal("fetch", fetchSpy)
+    try {
+      const res = await JSON_GET(req(`https://gov.test/api/proposals/${id}/json`, "GET"), ctx(id))
+      expect(res.status).toBe(200)
+      expect(await res.text()).toBe('{"v":1}')
+      expect(fetchSpy).not.toHaveBeenCalled()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
 })

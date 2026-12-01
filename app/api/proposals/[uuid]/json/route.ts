@@ -9,7 +9,8 @@
  *
  * The proxy:
  *   - Looks up the row by UUID to get the canonical `json_url`.
- *   - Fetches it server-side (no CORS) and streams the raw bytes back
+ *   - Reads the object it names straight from the bucket (no CORS, and no
+ *     dependency on the bucket's public URL) and sends the raw bytes back
  *     to the client so the browser can sha256-verify them.
  *   - Adds an `X-Proposal-Sha256` header carrying the hash we have on
  *     file, so the client can cross-check without a second round-trip.
@@ -27,6 +28,8 @@ import { getCurrentUser } from "@/lib/auth/current-user"
 import { initializeWasm, samePublicKey } from "@/lib/chain/ss58"
 import { isDbConfigured } from "@/lib/db/client"
 import { getProposalById } from "@/lib/db/proposals"
+import { isProposalJsonKey, keyFromPublicUrl, proposalPrefix } from "@/lib/r2/paths"
+import { readObjectBytes } from "@/lib/r2/upload"
 
 export const runtime = "nodejs"
 
@@ -73,29 +76,31 @@ export async function GET(
     }
   }
 
-  // Proposer edits overwrite the bucket bytes at the same key, so
-  // both Next's data cache for the upstream fetch and any downstream
-  // cache have to skip stale entries. We let the browser do its own
-  // dedupe via no-cache + must-revalidate instead.
-  let upstream: Response
+  // Read straight from the bucket, by the key the stored URL names (or
+  // the row's key), never by fetching the URL: older proposals point at
+  // the bucket's public r2.dev URL, and the app must not depend on it.
+  const fromUrl = keyFromPublicUrl(row.json_url)
+  const key = fromUrl.startsWith(proposalPrefix(row.network, row.id)) && isProposalJsonKey(fromUrl)
+    ? fromUrl
+    : row.json_key
+  let bytes: Buffer | null
   try {
-    upstream = await fetch(row.json_url, { cache: "no-store" })
+    bytes = await readObjectBytes(key)
   } catch (e) {
-    const cause = e instanceof Error ? e.message : String(e)
-    console.error("[proposals/json] upstream fetch failed", cause)
+    console.error("[proposals/json] storage read failed", e instanceof Error ? e.message : String(e))
     return NextResponse.json(
       { ok: false, error: "The proposal file could not be read. Try again." },
       { status: 502 },
     )
   }
-  if (!upstream.ok) {
+  if (!bytes) {
     return NextResponse.json(
-      { ok: false, error: `Upstream HTTP ${upstream.status}` },
+      { ok: false, error: "The proposal file could not be read. Try again." },
       { status: 502 },
     )
   }
 
-  const body = await upstream.arrayBuffer()
+  const body = new Uint8Array(bytes)
   return new NextResponse(body, {
     status: 200,
     headers: {
