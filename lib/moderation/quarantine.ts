@@ -23,7 +23,7 @@ import { thumbKeyFor } from "@/lib/governance/proposal-media"
 import { moveObject, objectExists } from "@/lib/r2/upload"
 import { mediaServable, type ModerationStateValue } from "./policy"
 
-export const QUARANTINE_PREFIX = "quarantine/"
+const QUARANTINE_PREFIX = "quarantine/"
 
 /** A fresh, unguessable key for a withheld file; the name stays readable. */
 export function newQuarantineKey(key: string): string {
@@ -32,7 +32,7 @@ export function newQuarantineKey(key: string): string {
 }
 
 /** Where this attachment's file sits in quarantine, or null. Throws when the database fails. */
-export async function quarantineKeyOf(key: string): Promise<string | null> {
+async function quarantineKeyOf(key: string): Promise<string | null> {
   // Without a database nothing is moderated, so nothing is in quarantine.
   if (!isDbConfigured()) return null
   try {
@@ -83,7 +83,7 @@ export async function quarantinedObjectsUnder(prefix: string): Promise<string[]>
  * is recorded first, so the file is never somewhere the database doesn't
  * know. The state row must exist. Safe to repeat after a failure.
  */
-export async function quarantine(key: string): Promise<string> {
+async function quarantine(key: string): Promise<string> {
   let q = await quarantineKeyOf(key)
   if (!q) {
     q = newQuarantineKey(key)
@@ -95,7 +95,7 @@ export async function quarantine(key: string): Promise<string> {
 }
 
 /** Move a quarantined file back to its public key. Safe to repeat after a failure. */
-export async function release(key: string): Promise<void> {
+async function release(key: string): Promise<void> {
   const q = await quarantineKeyOf(key)
   if (!q) return
   await moveObject(q, key)

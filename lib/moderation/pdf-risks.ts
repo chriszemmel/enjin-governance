@@ -9,7 +9,7 @@
  * Those are reported as well, since they can hide everything else.
  */
 
-export type PdfRisk =
+type PdfRisk =
   | "javascript"
   | "auto_action"
   | "launch"
