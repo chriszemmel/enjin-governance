@@ -3,7 +3,7 @@
 All notable changes to Enjin Governance. Versions follow
 [semantic versioning](https://semver.org/); dates are UTC.
 
-## Unreleased
+## 2.0.8 - 2026-12-01
 
 Hardening after a security scan of production on 29 November to
 1 December 2026, which reached nothing. **Apply migration `016` before
@@ -30,6 +30,9 @@ deploying.**
   public; an escaped slash in an API path answers 400 instead of 500; and
   a proposal's JSON is read from the bucket by key, not through the
   bucket's public URL.
+- **Long call names wrap:** a call such as
+  `whitelist.dispatchWhitelistedCallWithPreimage` breaks after the dot
+  and stays inside its card on a phone.
 
 ## 2.0.7 - 2026-11-25
 
