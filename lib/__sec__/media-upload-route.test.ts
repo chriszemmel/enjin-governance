@@ -153,6 +153,7 @@ function upload(
   id: string,
   file: { bytes: Buffer; name?: string; type?: string } | null,
   network: string | null = NET,
+  ip?: string,
 ) {
   const form = new FormData()
   if (file) {
@@ -168,6 +169,7 @@ function upload(
     new NextRequest(`https://gov.test/api/proposals/${id}/media${query}`, {
       method: "POST",
       body: form,
+      ...(ip ? { headers: { "x-forwarded-for": ip } } : {}),
     }),
     { params: Promise.resolve({ uuid: id }) },
   )
@@ -260,6 +262,23 @@ describe("who may upload", () => {
     expect(stored()).toHaveLength(30)
     signIn(BOB)
     expect((await upload(PID, { bytes: pdf(), type: "application/pdf" })).status).toBe(200)
+  })
+
+  it("is rate-limited per IP too, so fresh wallets from one machine share 60 uploads", async () => {
+    scanWith({ enabled: false })
+    const file = () => ({ bytes: pdf(), type: "application/pdf" })
+    for (let w = 0; w < 3; w += 1) {
+      auth.user = { id: `wallet-${w}`, address: ALICE, handle: null }
+      for (let i = 0; i < 20; i += 1) {
+        expect((await upload(PID, file(), NET, "198.51.100.7")).status).toBe(200)
+      }
+    }
+    auth.user = { id: "wallet-3", address: ALICE, handle: null }
+    const res = await upload(PID, file(), NET, "198.51.100.7")
+    expect(res.status).toBe(429)
+    expect(Number(res.headers.get("Retry-After"))).toBeGreaterThan(0)
+    // Another sender is unaffected.
+    expect((await upload(PID, file(), NET, "203.0.113.9")).status).toBe(200)
   })
 })
 

@@ -52,7 +52,7 @@ import { sniffMediaMime } from "@/lib/r2/sniff"
 import { deleteObjects, putObject, sha256Hex } from "@/lib/r2/upload"
 import { closeReports, insertAction, setState } from "@/lib/db/moderation"
 import { postingSuspendedResponse } from "@/lib/moderation/suspension"
-import { enforceRateLimit, RATE_LIMITS } from "@/lib/rate-limit"
+import { enforceRateLimit, ipFromHeaders, RATE_LIMITS } from "@/lib/rate-limit"
 import { nameForType } from "@/lib/uploads/file-names"
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL } from "@/lib/uploads/limits"
 
@@ -127,11 +127,19 @@ export async function POST(
   const suspended = await postingSuspendedResponse(me)
   if (suspended) return suspended
 
+  // Per account and per IP: fresh wallets from one machine share a limit.
   const rl = await enforceRateLimit({ ...RATE_LIMITS.mediaUpload, identity: me.id })
-  if (!rl.allowed) {
+  const ipRl = rl.allowed
+    ? await enforceRateLimit({
+        ...RATE_LIMITS.mediaUploadPerIp,
+        identity: ipFromHeaders(request.headers),
+      })
+    : rl
+  if (!rl.allowed || !ipRl.allowed) {
+    const wait = Math.max(rl.retryAfterSeconds, ipRl.retryAfterSeconds)
     return NextResponse.json(
       { ok: false, error: "Too many uploads - please slow down." },
-      { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } },
+      { status: 429, headers: { "Retry-After": String(wait) } },
     )
   }
 

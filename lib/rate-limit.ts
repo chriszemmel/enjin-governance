@@ -230,6 +230,9 @@ export const RATE_LIMITS = {
   // Withdraw sets or clears a public banner on a live referendum.
   proposalWithdraw: { scope: "proposal-withdraw", limit: 10, windowMs: 300_000 },
   mediaUpload: { scope: "media-upload", limit: 30, windowMs: 300_000 },
+  // The same uploads per IP: one person with many wallets is still one
+  // sender. Higher than per account, so a shared office or NAT keeps working.
+  mediaUploadPerIp: { scope: "media-upload-ip", limit: 60, windowMs: 300_000 },
   avatarUpload: { scope: "avatar-upload", limit: 10, windowMs: 300_000 },
   // Reports are cheap to send and each lands in a human queue.
   moderationReport: { scope: "moderation-report", limit: 10, windowMs: 600_000 },
