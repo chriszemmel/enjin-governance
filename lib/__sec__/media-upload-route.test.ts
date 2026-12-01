@@ -110,6 +110,7 @@ import { checkAttachments, cleanAttachmentName } from "@/lib/governance/attachme
 import { DEFAULT_SCAN_SETTINGS, type ScanSettings } from "@/lib/moderation/scan-settings"
 import { resetScanSettingsCache } from "@/lib/moderation/settings-store"
 import { ownMediaKey } from "@/lib/r2/paths"
+import { nameForType } from "@/lib/uploads/file-names"
 import { MAX_UPLOAD_BYTES } from "@/lib/uploads/limits"
 import { POST } from "@/app/api/proposals/[uuid]/media/route"
 import { GET as MEDIA } from "@/app/api/moderation/media/route"
@@ -326,6 +327,16 @@ describe("what may be uploaded", () => {
     const asJpeg = await answer(await upload(PID, { bytes: await png(), type: "image/jpeg" }))
     expect(asJpeg.content_type).toBe("image/png")
     expect(bucketMod.bucket.get(asJpeg.bucket_key)?.contentType).toBe("image/png")
+
+    // ...and named as what it is: a PDF called "evil.html" can't be saved
+    // by a download as a web page.
+    const html = await answer(
+      await upload(PID, { bytes: pdf(), name: "evil.html", type: "application/pdf" }),
+    )
+    expect(html.bucket_key).toMatch(/-evil\.pdf$/)
+    expect(html.name).toBe("evil.pdf")
+    expect(asPng.bucket_key).toMatch(/-a\.pdf$/)
+    expect(asPng.name).toBe("a.pdf")
   })
 
   it("stores the cleaned image and a thumbnail, and answers with the stored file's own details", async () => {
@@ -399,14 +410,15 @@ describe("what may be uploaded", () => {
         new RegExp(`^proposals/${NET}/${PID}/media/[0-9a-f]{8}-[A-Za-z0-9._-]+$`),
       )
       expect(a.bucket_key.endsWith(".thumb.webp")).toBe(false)
-      expect(a.name).toBe(cleanAttachmentName(name))
+      // Cleaned, and named as the PNG it is.
+      expect(a.name).toBe(nameForType(cleanAttachmentName(name), "image/png"))
       expect([...a.name].every((ch) => ch >= " " && ch !== "\u200b" && ch !== "\u202e")).toBe(true)
     }
     expect(keys.map((k) => k.slice(k.lastIndexOf("/") + 10))).toEqual([
       ".._.._user-avatars_x_gnp.exe_.png",
-      ".._.._proposal.json",
+      ".._.._proposal.png",
       "2e_2e_2fproposal.png",
-      "photo-thumb.webp",
+      "photo.thumb.png", // a PNG, so no longer a would-be thumbnail name
       "spaced_name_.png",
     ])
     const again = await answer(await upload(PID, { bytes: await png(), name: names[0] }))

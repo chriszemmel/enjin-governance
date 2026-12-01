@@ -603,8 +603,9 @@ describe("attachment details", () => {
     const key = media(OWN_ID, "ab12cd34-invoice.png")
     upload(key)
     expect((await stage([att(key, "invoice\u202Egnp.exe\u0000 ")])).status).toBe(200)
-    expect(savedJson(OWN_ID).attachments[0].name).toBe("invoicegnp.exe")
-    expect(db.attachments.find((a) => a.bucket_key === key)?.filename).toBe("invoicegnp.exe")
+    // ...and named as the PNG it is, so it can't be saved as a program.
+    expect(savedJson(OWN_ID).attachments[0].name).toBe("invoicegnp.png")
+    expect(db.attachments.find((a) => a.bucket_key === key)?.filename).toBe("invoicegnp.png")
   })
 
   it("fails closed when storage can't be read", async () => {

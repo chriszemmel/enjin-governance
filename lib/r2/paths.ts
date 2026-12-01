@@ -16,6 +16,7 @@
  */
 
 import type { ChainId } from "@/lib/chain/chains"
+import { nameForType } from "@/lib/uploads/file-names"
 
 /** Replace anything that isn't a-z, 0-9, _, -, or . with underscore. */
 export function sanitiseFilename(name: string): string {
@@ -60,12 +61,17 @@ export function proposalMediaKey(
  * Name an upload is stored under: a short random prefix plus the sanitised
  * original name, so two uploads called "image.png" never overwrite each
  * other (media is cached as immutable, so an overwrite would also keep
- * serving the old bytes). Capped so the thumbnail key still fits.
+ * serving the old bytes). Capped so the thumbnail key still fits. With
+ * the type read from the file's bytes, the extension follows that type,
+ * never the uploader's name ("report.html" holding a PDF is stored as
+ * "report.pdf").
  */
-export function uniqueMediaName(original: string, random: string): string {
+export function uniqueMediaName(original: string, random: string, contentType?: string): string {
+  let base = sanitiseFilename(original).slice(0, 90) || "file"
+  if (contentType) base = nameForType(base, contentType)
   // Never end in the thumbnail suffix: "x.thumb.webp" would read as the
   // thumbnail of "x", and a check on one could miss the other.
-  const base = (sanitiseFilename(original).slice(0, 90) || "file").replace(/\.thumb\.webp$/i, "-thumb.webp")
+  base = base.replace(/\.thumb\.webp$/i, "-thumb.webp")
   return `${random}-${base}`
 }
 

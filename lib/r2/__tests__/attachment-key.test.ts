@@ -85,6 +85,10 @@ describe("uniqueMediaName", () => {
 
   it("never produces a name that looks like another file's thumbnail", () => {
     expect(uniqueMediaName("seed.thumb.webp", "ab12cd34")).toBe("ab12cd34-seed-thumb.webp")
+    // With the type read from the bytes, that type names the extension.
+    expect(uniqueMediaName("seed.thumb.webp", "ab12cd34", "image/webp")).toBe("ab12cd34-seed-thumb.webp")
+    expect(uniqueMediaName("evil.html", "ab12cd34", "application/pdf")).toBe("ab12cd34-evil.pdf")
+    expect(uniqueMediaName("My Photo (1).JPG", "ab12cd34", "image/png")).toBe("ab12cd34-My_Photo_1_.png")
   })
 
   it("falls back to 'file' and stays a valid media key with room for a thumbnail", () => {

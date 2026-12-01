@@ -12,6 +12,7 @@
 import "server-only"
 import { storedKeysOf } from "@/lib/moderation/quarantine"
 import { keyFromPublicUrl } from "@/lib/r2/paths"
+import { nameForType } from "@/lib/uploads/file-names"
 import { readObjectBytes, sha256Hex, statObject } from "@/lib/r2/upload"
 import type { ProposalAttachmentMeta } from "./proposal-metadata"
 
@@ -57,7 +58,12 @@ export async function checkAttachments(
   if (problem) return { ok: false, status: 400, error: problem }
   return {
     ok: true,
-    attachments: claims.map((c) => ({ ...c, name: cleanAttachmentName(c.name) })),
+    // The type was checked against the stored file above; the name's
+    // extension follows it, so a download can't be saved as another type.
+    attachments: claims.map((c) => ({
+      ...c,
+      name: nameForType(cleanAttachmentName(c.name), c.content_type),
+    })),
   }
 }
 

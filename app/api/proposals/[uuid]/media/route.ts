@@ -53,6 +53,7 @@ import { deleteObjects, putObject, sha256Hex } from "@/lib/r2/upload"
 import { closeReports, insertAction, setState } from "@/lib/db/moderation"
 import { postingSuspendedResponse } from "@/lib/moderation/suspension"
 import { enforceRateLimit, RATE_LIMITS } from "@/lib/rate-limit"
+import { nameForType } from "@/lib/uploads/file-names"
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL } from "@/lib/uploads/limits"
 
 export const runtime = "nodejs"
@@ -235,7 +236,7 @@ export async function POST(
     return NextResponse.json({ ok: false, error: check.message }, { status: 422 })
   }
 
-  const storedName = uniqueMediaName(file.name || "file", randomUUID().slice(0, 8))
+  const storedName = uniqueMediaName(file.name || "file", randomUUID().slice(0, 8), sniffed)
   const key = proposalMediaKey(network, proposalUuid, storedName)
 
   // A file the check wants a person to see first is held before it is
@@ -287,7 +288,7 @@ export async function POST(
       sha256: result.sha256,
       size_bytes: result.sizeBytes,
       content_type: sniffed,
-      name: cleanAttachmentName(file.name || "file"),
+      name: nameForType(cleanAttachmentName(file.name || "file"), sniffed),
       precomputed_sha256_matches: result.sha256 === sha256Hex(body),
     })
   } catch (e) {
