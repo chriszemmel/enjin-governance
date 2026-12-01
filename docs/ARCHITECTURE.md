@@ -332,7 +332,9 @@ the app's domain, not the bucket's.
   Moderation → Settings, which lists the supported models and their prices.
   Settings live in `moderation_settings` and are cached for 30 seconds per
   instance; after a failed read an instance keeps the settings it last
-  read. An API outage never blocks posting.
+  read, and one that never read them holds uploads. Uploads fail closed:
+  only an `allow` verdict (or checks switched off) stores a file visibly;
+  an outage, a setup problem or a crash holds it for a moderator.
 - **Check health.** `classifyApiError` (`lib/moderation/scan.ts`) sorts a
   failed check into an outage, a problem with the item, or a setup problem
   (key, permission, model, credit, request format). `noteScanHealth`

@@ -549,17 +549,17 @@ describe("automatic check", () => {
     expect(stored()).toEqual([a.bucket_key])
   })
 
-  it("never blocks an upload on an outage, and checks nothing when switched off", async () => {
+  it("holds an upload for a moderator on an outage, and checks nothing when switched off", async () => {
     ai.next = { kind: "unavailable", reason: "API 529", cause: "outage" }
     const outage = await upload(PID, { bytes: await png() })
     expect(outage.status).toBe(200)
-    expect((await answer(outage)).moderation).toBeNull()
+    expect((await answer(outage)).moderation).toBe("blurred")
     ai.fail = true
     const thrown = await upload(PID, { bytes: await png() })
     expect(thrown.status).toBe(200)
-    expect((await answer(thrown)).moderation).toBeNull()
+    expect((await answer(thrown)).moderation).toBe("blurred")
     expect(ai.images).toHaveLength(2)
-    expect(mod.states.size).toBe(0)
+    expect(mod.states.size).toBe(2)
 
     scanWith({ images: false })
     ai.next = verdict("block")

@@ -32,6 +32,7 @@ import {
   resetScanSettingsCache,
   saveScanSettings,
   scanPlan,
+  ScanSettingsUnavailableError,
 } from "@/lib/moderation/settings-store"
 import { DEFAULT_SCAN_SETTINGS } from "@/lib/moderation/scan-settings"
 
@@ -74,12 +75,13 @@ describe("scanPlan", () => {
     expect(await reserveScan("proposals", plan)).toBe(false) // 6th: over
   })
 
-  it("is off when the settings can't be read", async () => {
+  it("is off without the settings table, and unknown (not off) when the database is down", async () => {
     state.failRead = missingTable()
     expect(await scanPlan("images")).toBeNull()
     resetScanSettingsCache()
+    // Never read on this server: it can't tell, so it says so instead of "off".
     state.failRead = new Error("Connection terminated unexpectedly")
-    expect(await scanPlan("images")).toBeNull()
+    await expect(scanPlan("images")).rejects.toThrow(ScanSettingsUnavailableError)
   })
 
   it("keeps the last settings it read through a database error, and retries soon", async () => {

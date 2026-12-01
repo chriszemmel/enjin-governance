@@ -766,11 +766,11 @@ fixed policy prompt and a JSON schema for the answer (`allow` / `review`
   served until a moderator decides.
 - **Proposal text and comments** are checked after posting and can only
   create a queue entry - never hide anything.
-- An outage (timeout, server error) never blocks posting; the item is
-  treated as unchecked and user reports still work. An upload that can't
-  be checked for a reason the uploader controls (animated, a PDF over 30
-  pages, rejected as input) or past the daily limit waits for a
-  moderator instead. Every check counts against the limit before it is
+- Uploads fail closed: only an `allow` verdict stores a file visibly.
+  An upload that can't be checked - an outage (timeout, rate limit,
+  server error), a setup problem, an animation, a PDF over 30 pages,
+  input the model rejects, or the daily limit - waits for a moderator.
+  Text checks that fail are skipped; user reports still work. Every check counts against the limit before it is
   sent, so the limit is a hard cap on cost.
 
 **Cost.** Each check is one short request, and with the recommended
