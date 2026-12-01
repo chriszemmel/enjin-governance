@@ -19,7 +19,10 @@ const auth = vi.hoisted(() => ({
 }))
 const mod = vi.hoisted(() => ({
   roles: new Map<string, "moderator" | "admin">(),
-  states: new Map<string, { state: string; reason: string; source?: string }>(),
+  states: new Map<
+    string,
+    { state: string; reason: string; source?: string; quarantine_key?: string | null }
+  >(),
   suspensions: new Map<string, Date | null>(),
   actions: [] as Record<string, unknown>[],
   reports: [] as Record<string, unknown>[],
@@ -68,12 +71,20 @@ vi.mock("@/lib/db/moderation", () => ({
     source: string
   }) => {
     if (mod.failSetState) throw new Error("db down")
+    const prev = mod.states.get(`${a.targetType}:${a.targetId}`)
     mod.states.set(`${a.targetType}:${a.targetId}`, {
       state: a.state,
       reason: a.reason,
       source: a.source,
+      quarantine_key: prev?.quarantine_key ?? null,
     })
   },
+  setQuarantineKey: async (id: string, q: string | null) => {
+    const row = mod.states.get(`attachment:${id}`)
+    if (!row) throw new Error("no state")
+    row.quarantine_key = q
+  },
+  listQuarantined: async () => [],
   listStatesForProposal: async () =>
     [...mod.states.entries()].map(([k, v]) => ({
       target_type: k.split(":")[0],
@@ -263,8 +274,64 @@ describe("actions", () => {
       })
       expect(r.status).toBe(404)
     }
-    // Hiding never deletes: the file is still in storage for an appeal.
+    // Hiding never deletes: the file is kept for an appeal, but in
+    // quarantine, where the bucket's public URL can't reach it.
+    const q = mod.states.get(`attachment:${FILE}`)?.quarantine_key ?? ""
+    expect(q).toMatch(/^quarantine\/[0-9a-f]{32}\/[^/]+$/)
+    expect(bucketMod.bucket.has(FILE)).toBe(false)
+    expect(bucketMod.bucket.has(q)).toBe(true)
+
+    // Restoring brings it back to its public key, and /r serves it again.
+    const back = await act({
+      target_type: "attachment",
+      target_id: FILE,
+      action: "restore",
+      reason: "Appeal granted",
+    })
+    expect(back.status).toBe(200)
     expect(bucketMod.bucket.has(FILE)).toBe(true)
+    expect(bucketMod.bucket.has(q)).toBe(false)
+    expect(mod.states.get(`attachment:${FILE}`)?.quarantine_key).toBeNull()
+    expect(
+      (
+        await READ(new NextRequest(`https://gov.test/r/${FILE}`), {
+          params: Promise.resolve({ key: FILE.split("/") }),
+        })
+      ).status,
+    ).toBe(200)
+  })
+
+  it("says so when the file can't be moved, with the decision already in force", async () => {
+    signIn(MOD)
+    bucketMod.faults.move = true
+    const res = await act({
+      target_type: "attachment",
+      target_id: FILE,
+      action: "hide",
+      reason: "Screenshot shows a recovery phrase.",
+    })
+    expect(res.status).toBe(502)
+    expect((await res.json()).error).toMatch(/Choose the action again/)
+    expect(
+      (
+        await READ(new NextRequest(`https://gov.test/r/${FILE}`), {
+          params: Promise.resolve({ key: FILE.split("/") }),
+        })
+      ).status,
+    ).toBe(404)
+    // Choosing it again finishes the move.
+    bucketMod.faults.move = false
+    expect(
+      (
+        await act({
+          target_type: "attachment",
+          target_id: FILE,
+          action: "hide",
+          reason: "Screenshot shows a recovery phrase.",
+        })
+      ).status,
+    ).toBe(200)
+    expect(bucketMod.bucket.has(FILE)).toBe(false)
   })
 
   it("keeps file deletion for admins, and then really deletes", async () => {
@@ -374,6 +441,8 @@ describe("uploads without a saved draft", () => {
       ).status,
     ).toBe(200)
     expect(bucketMod.bucket.has(orphan)).toBe(false)
+    // Neither at its key nor in quarantine.
+    expect([...bucketMod.bucket.keys()].filter((k) => k.startsWith("quarantine/"))).toEqual([])
     // Made-up keys in an unclaimed folder are still refused.
     const missing = `proposals/${NET}/${orphanId}/media/ef56ab78-nothing.png`
     expect(

@@ -107,6 +107,7 @@ keeps working from the chain.
 | `013_moderation_keep_state.sql` | Moderation state and reports outlive a deleted draft (foreign keys `ON DELETE SET NULL`) |
 | `014_fellowship_referenda.sql` | Which referenda pallet a proposal's index counts in (`referenda` or `fellowshipReferenda`): F#N and #N are different referenda, so an index is unique per network and pallet; the same column on moderation actions |
 | `015_drop_proposer_signature.sql` | Drops the never-written `proposals.proposer_signature`. **Only after 2.0 is deployed** (below) |
+| `016_moderation_quarantine.sql` | Where a withheld file sits in quarantine (`moderation_state.quarantine_key`). **Before deploying** the release that uses it: until then held uploads are refused with "try again" and hiding a file fails |
 
 To apply them by hand instead, run each file in order with
 `psql "$DATABASE_URL_UNPOOLED" -f scripts/<file>`. Choose one method:
@@ -224,9 +225,14 @@ the final production domain before any mainnet proposal is filed.
 ### Hidden files and the bucket's own URL
 
 Moderation (blurring, hiding, holds by the automatic check) is enforced by
-`/r`. If the bucket's own public URL (`r2.dev` or a custom domain) is
-enabled, Cloudflare serves files from it directly and moderation does not
-apply there. So:
+`/r`. The bucket's own public URL (`r2.dev` or a custom domain), when
+enabled, serves any object whose key is known, without asking `/r`. So a
+withheld file (held by the check, hidden or removed by a moderator) does
+not stay at its public key: it is moved, with its thumbnail, to
+`quarantine/<128 random bits>/<name>`, which nobody can guess and the
+bucket URL can't list, and moves back if a moderator lets it through
+(`lib/moderation/quarantine.ts`, migration `016`). Files that are visible
+stay reachable at the bucket URL. Still:
 
 - If no proposal links to the bucket URL, turn public access off.
 - Proposals filed before 28 June 2026 pinned the bucket URL in their EGOV1

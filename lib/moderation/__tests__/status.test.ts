@@ -31,6 +31,7 @@ function inputs(o: Overrides = {}): StatusInputs {
         keepState: true,
         fellowship: true,
         signatureDropped: true,
+        quarantine: true,
         ledger: [
           "011_moderation.sql",
           "012_moderation_settings.sql",
@@ -115,6 +116,7 @@ describe("database", () => {
           keepState: true,
           fellowship: true,
           signatureDropped: true,
+          quarantine: true,
           ledger: null as string[] | null,
           ...over,
         },
@@ -127,6 +129,7 @@ describe("database", () => {
     expect(hint(schema({ settings: false }), "migration-012")).toContain("pnpm db:migrate")
     expect(level(schema({ keepState: false }), "migration-013")).toBe("problem")
     expect(level(schema({ fellowship: false }), "migration-014")).toBe("problem")
+    expect(level(schema({ quarantine: false }), "migration-016")).toBe("problem")
     // Listed in the ledger, but the tables are gone.
     const gone = schema({ moderation: false, ledger: ["011_moderation.sql"] })
     expect(level(gone, "migration-011")).toBe("problem")
@@ -142,6 +145,7 @@ describe("database", () => {
           keepState: true,
           fellowship: true,
           signatureDropped,
+          quarantine: true,
           ledger,
         },
       },

@@ -37,6 +37,7 @@ import { thumbKeyFor } from "@/lib/governance/proposal-media"
 import {
   isPublicUrlMisconfigured,
   isR2Configured,
+  publicAssetBase,
   PUBLIC_URL_NOT_CONFIGURED,
 } from "@/lib/r2/client"
 import {
@@ -45,7 +46,8 @@ import {
   scanCopy,
 } from "@/lib/r2/media-processing"
 import { checkUpload, holdUpload, reportHeldUpload } from "@/lib/moderation/auto-flag"
-import { ownMediaKey, proposalMediaKey, uniqueMediaName } from "@/lib/r2/paths"
+import { objectKeysOf } from "@/lib/moderation/quarantine"
+import { ownMediaKey, proposalMediaKey, publicUrlFor, uniqueMediaName } from "@/lib/r2/paths"
 import { sniffMediaMime } from "@/lib/r2/sniff"
 import { deleteObjects, putObject, sha256Hex } from "@/lib/r2/upload"
 import { closeReports, insertAction, setState } from "@/lib/db/moderation"
@@ -238,13 +240,16 @@ export async function POST(
 
   // A file the check wants a person to see first is held before it is
   // stored, so it is never served; if the hold can't be saved, refuse it.
+  // It is stored in quarantine, not at its public key, so not even the
+  // bucket's public URL can reach it (lib/moderation/quarantine.ts).
   const heldFor =
     check.action === "store_blurred"
       ? { proposalId: (await getProposalById(proposalUuid).catch(() => null))?.id ?? null }
       : null
+  let storedAt = key
   if (heldFor) {
     try {
-      await holdUpload(key, heldFor.proposalId)
+      storedAt = await holdUpload(key, heldFor.proposalId)
     } catch {
       return NextResponse.json(
         { ok: false, error: "Uploads can't be checked right now. Try again in a minute." },
@@ -255,7 +260,7 @@ export async function POST(
 
   try {
     const result = await putObject({
-      key,
+      key: storedAt,
       body,
       contentType: sniffed,
       cacheControl: "public, max-age=31536000, immutable",
@@ -263,20 +268,22 @@ export async function POST(
     if (thumbnail) {
       // Best-effort: galleries fall back to the full image without it.
       await putObject({
-        key: thumbKeyFor(key),
+        key: thumbKeyFor(storedAt),
         body: thumbnail,
         contentType: "image/webp",
         cacheControl: "public, max-age=31536000, immutable",
       }).catch(() => null)
     }
     if (heldFor && check.action === "store_blurred") {
-      await reportHeldUpload(result.key, heldFor.proposalId, check.outcome).catch(() => null)
+      await reportHeldUpload(key, heldFor.proposalId, check.outcome).catch(() => null)
     }
     return NextResponse.json({
       ok: true,
       moderation: check.action === "store_blurred" ? "blurred" : null,
-      bucket_key: result.key,
-      url: result.url,
+      // Always the public key and link: a held file moves there once a
+      // moderator lets it through.
+      bucket_key: key,
+      url: publicUrlFor(publicAssetBase(), key),
       sha256: result.sha256,
       size_bytes: result.sizeBytes,
       content_type: sniffed,
@@ -359,7 +366,7 @@ export async function DELETE(
         // record still verifies); the file goes, and the page and the
         // public log say the proposer removed it.
         try {
-          await deleteObjects([key, thumbKeyFor(key)])
+          await deleteObjects(await objectKeysOf(key))
         } catch {
           return NextResponse.json(
             { ok: false, error: "Storage error - the file was not removed." },
@@ -416,7 +423,7 @@ export async function DELETE(
   }
 
   try {
-    await deleteObjects([key, thumbKeyFor(key)])
+    await deleteObjects(await objectKeysOf(key))
   } catch {
     return NextResponse.json(
       { ok: false, error: "Storage error - the file was not removed." },

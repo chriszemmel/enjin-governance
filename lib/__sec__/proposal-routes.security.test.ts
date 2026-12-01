@@ -51,12 +51,22 @@ vi.mock("@/lib/governance/envelope-status", () => ({
     return chainState.mode === "anchored"
   },
 }))
-const modLog = vi.hoisted(() => ({ states: [] as unknown[], actions: [] as unknown[] }))
+const modLog = vi.hoisted(() => ({
+  states: [] as unknown[],
+  actions: [] as unknown[],
+  /** Attachment key -> where its withheld file sits in quarantine. */
+  quarantined: new Map<string, string>(),
+}))
 vi.mock("@/lib/db/moderation", () => ({
   setState: async (a: unknown) => void modLog.states.push(a),
   insertAction: async (a: unknown) => void modLog.actions.push(a),
   listStatesForProposal: async () => [],
-  getState: async () => null,
+  getState: async (_t: string, id: string) =>
+    modLog.quarantined.has(id) ? { state: "hidden", quarantine_key: modLog.quarantined.get(id) } : null,
+  listQuarantined: async (prefix: string) =>
+    [...modLog.quarantined]
+      .filter(([k]) => k.startsWith(prefix))
+      .map(([target_id, quarantine_key]) => ({ target_id, quarantine_key })),
   closeReports: async () => undefined,
   getSuspension: async () => null,
 }))
@@ -127,6 +137,7 @@ beforeEach(() => {
   publicUrl.misconfigured = false
   db.reset()
   bucketMod.resetBucket()
+  modLog.quarantined.clear()
   auth.user = { id: "attacker-user-id", address: ATTACKER }
   chainState.mode = "free"
   db.seedProposal({ id: VICTIM_ID, network: NET, proposer_address: VICTIM, status: "on_chain", referendum_index: 42, json_key: victimJsonKey })
@@ -352,6 +363,18 @@ describe("media DELETE", () => {
     expect(bucketMod.bucket.has(`${k}.thumb.webp`)).toBe(false)
   })
 
+  it("removes a withheld file from quarantine too", async () => {
+    const k = mediaKey(OWN_ID)
+    const q = "quarantine/0123456789abcdef0123456789abcdef/cccc3333-pic.png"
+    modLog.quarantined.set(k, q)
+    put(q)
+    put(`${q}.thumb.webp`)
+    const res = await del(OWN_ID, k)
+    expect(res.status).toBe(200)
+    expect(bucketMod.bucket.has(q)).toBe(false)
+    expect(bucketMod.bucket.has(`${q}.thumb.webp`)).toBe(false)
+  })
+
   it("keeps a file the saved draft lists", async () => {
     const k = mediaKey(OWN_ID)
     db.seedProposal({ id: OWN_ID, network: NET, proposer_address: ATTACKER, status: "draft", json_key: proposalJsonKey(NET, OWN_ID) })
@@ -439,6 +462,24 @@ describe("DELETE", () => {
     expect(bucketMod.bucket.has(ownKey)).toBe(false)
     expect(bodyOf(victimJsonKey)).toBe(`REAL:${victimJsonKey}`)
     expect(bodyOf(avatarKey)).toBe(`REAL:${avatarKey}`)
+  })
+
+  it("takes its withheld files out of quarantine too, and nobody else's", async () => {
+    const ownKey = proposalJsonKey(NET, OWN_ID)
+    db.seedProposal({ id: OWN_ID, network: NET, proposer_address: ATTACKER, status: "draft", json_key: ownKey })
+    bucketMod.bucket.set(ownKey, { body: "OWN", contentType: "application/json" })
+    const mine = "quarantine/11111111111111111111111111111111/aaaa1111-held.png"
+    const theirs = "quarantine/22222222222222222222222222222222/bbbb2222-held.png"
+    modLog.quarantined.set(`proposals/${NET}/${OWN_ID}/media/aaaa1111-held.png`, mine)
+    modLog.quarantined.set(`proposals/${NET}/${VICTIM_ID}/media/bbbb2222-held.png`, theirs)
+    for (const k of [mine, `${mine}.thumb.webp`, theirs]) {
+      bucketMod.bucket.set(k, { body: "IMG", contentType: "image/png" })
+    }
+    const res = await DELETE(req(`https://gov.test/api/proposals/${OWN_ID}`, "DELETE"), ctx(OWN_ID))
+    expect(res.status).toBe(200)
+    expect(bucketMod.bucket.has(mine)).toBe(false)
+    expect(bucketMod.bucket.has(`${mine}.thumb.webp`)).toBe(false)
+    expect(bucketMod.bucket.has(theirs)).toBe(true)
   })
 
   it("still refuses to delete someone else's draft", async () => {

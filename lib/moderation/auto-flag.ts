@@ -24,9 +24,10 @@
 
 import "server-only"
 import { after } from "next/server"
-import { insertAction, insertReport, setState } from "@/lib/db/moderation"
+import { insertAction, insertReport, setQuarantineKey, setState } from "@/lib/db/moderation"
 import { env } from "@/lib/env"
 import { notifyNewReport } from "./notify"
+import { newQuarantineKey } from "./quarantine"
 import { categoryFor, scanImage, scanPdf, scanText, type ScanOutcome } from "./scan"
 import { noteScanHealth } from "./scan-health"
 import { noteScanUsage, reserveScan, scanPlan } from "./settings-store"
@@ -131,10 +132,12 @@ const HELD_REASON = "Held for a moderator by the automatic check."
 
 /**
  * Hold an upload for a moderator. Called before the file is stored, so it
- * is never served, not even for a moment; throws if the hold can't be
- * saved, and the upload must then be refused.
+ * is never served, not even for a moment. Returns the quarantine key the
+ * file must be stored under instead of its public key (quarantine.ts), so
+ * not even the bucket's public URL can reach it. Throws if the hold can't
+ * be saved, and the upload must then be refused.
  */
-export async function holdUpload(key: string, proposalId: string | null) {
+export async function holdUpload(key: string, proposalId: string | null): Promise<string> {
   await setState({
     targetType: "attachment",
     targetId: key,
@@ -144,6 +147,9 @@ export async function holdUpload(key: string, proposalId: string | null) {
     reason: HELD_REASON,
     source: "automatic",
   })
+  const stored = newQuarantineKey(key)
+  await setQuarantineKey(key, stored)
+  return stored
 }
 
 /** Log a held upload publicly and put it in the moderators' queue. */

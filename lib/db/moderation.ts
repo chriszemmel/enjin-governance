@@ -22,6 +22,12 @@ type ModerationStateRow = {
   reason: string | null
   source: Source
   updated_at: Date
+  /**
+   * Where a withheld attachment is stored instead of its public key
+   * (016_moderation_quarantine.sql); null or absent when it is at its key.
+   * Server-only: never send it to a browser.
+   */
+  quarantine_key?: string | null
 }
 
 export type ModerationActionRow = {
@@ -135,6 +141,36 @@ export async function setState(a: {
           proposal_id = COALESCE(EXCLUDED.proposal_id, moderation_state.proposal_id),
           updated_at = NOW()
   `
+}
+
+/**
+ * Record where a withheld attachment is stored (null: back at its public
+ * key). The state row must exist; throws when the column is missing
+ * (migration 016 not applied).
+ */
+export async function setQuarantineKey(
+  targetId: string,
+  quarantineKey: string | null,
+): Promise<void> {
+  const rows = (await getSql()`
+    UPDATE moderation_state SET quarantine_key = ${quarantineKey}
+     WHERE target_type = 'attachment' AND target_id = ${targetId}
+    RETURNING target_id
+  `) as unknown[]
+  if (rows.length === 0) throw new Error("no moderation state for this attachment")
+}
+
+/** Attachments under a folder whose file sits in quarantine: key and where. */
+export async function listQuarantined(
+  prefix: string,
+): Promise<{ target_id: string; quarantine_key: string }[]> {
+  const like = `${prefix.replace(/[\\%_]/g, (c) => `\\${c}`)}%`
+  return (await getSql()`
+    SELECT target_id, quarantine_key FROM moderation_state
+     WHERE target_type = 'attachment'
+       AND quarantine_key IS NOT NULL
+       AND target_id LIKE ${like}
+  `) as { target_id: string; quarantine_key: string }[]
 }
 
 // ---- public log ----------------------------------------------------------------
@@ -392,12 +428,14 @@ type ModerationSchema = {
   fellowship: boolean
   /** proposals.proposer_signature is gone (015_drop_proposer_signature.sql). */
   signatureDropped: boolean
+  /** moderation_state.quarantine_key exists (016_moderation_quarantine.sql). */
+  quarantine: boolean
   /** Migration files the `_migrations` ledger lists; null when there is no ledger. */
   ledger: string[] | null
 }
 
 /**
- * Which of migrations 011-015 are in place, judged by the tables, columns
+ * Which of migrations 011-016 are in place, judged by the tables, columns
  * and constraints themselves: migrations applied by hand leave no ledger rows.
  */
 export async function moderationSchema(): Promise<ModerationSchema> {
@@ -420,6 +458,9 @@ export async function moderationSchema(): Promise<ModerationSchema> {
       (SELECT COUNT(*)::int FROM information_schema.columns
         WHERE column_name = 'referenda_pallet'
           AND table_name IN ('proposals', 'moderation_actions')) AS pallet_columns,
+      EXISTS (SELECT 1 FROM information_schema.columns
+        WHERE table_name = 'moderation_state'
+          AND column_name = 'quarantine_key') AS quarantine,
       (to_regclass('proposals') IS NOT NULL
         AND NOT EXISTS (SELECT 1 FROM information_schema.columns
           WHERE table_name = 'proposals'
@@ -431,6 +472,7 @@ export async function moderationSchema(): Promise<ModerationSchema> {
     set_null: number
     pallet_columns: number
     signature_dropped: boolean
+    quarantine: boolean
     ledger: boolean
   }[]
   const r = rows[0] ?? {
@@ -439,12 +481,13 @@ export async function moderationSchema(): Promise<ModerationSchema> {
     set_null: 0,
     pallet_columns: 0,
     signature_dropped: false,
+    quarantine: false,
     ledger: false,
   }
   let ledger: string[] | null = null
   if (r.ledger) {
     const files = (await sql`
-      SELECT filename FROM _migrations WHERE filename ~ '^01[1-5]_' ORDER BY filename
+      SELECT filename FROM _migrations WHERE filename ~ '^01[1-6]_' ORDER BY filename
     `) as { filename: string }[]
     ledger = files.map((f) => f.filename)
   }
@@ -454,6 +497,7 @@ export async function moderationSchema(): Promise<ModerationSchema> {
     keepState: r.set_null === 2,
     fellowship: r.pallet_columns === 2,
     signatureDropped: r.signature_dropped,
+    quarantine: r.quarantine,
     ledger,
   }
 }

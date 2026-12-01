@@ -583,7 +583,7 @@ lib/
 docs/                  ARCHITECTURE · CHAIN_FLOW · GOVERNANCE_FLOW ·
                        WALLET_INTEGRATION · ENVIRONMENT · DEPLOYMENT ·
                        HANDOVER · screenshots/ (README images)
-scripts/               SQL migrations (004-015) + run-migrations.mjs
+scripts/               SQL migrations (004-016) + run-migrations.mjs
                        (the ledger, --until and --baseline)
 e2e/                   Playwright browser tests, fixtures and API mocks
 test/                  PGlite database helper and the server-only stub

@@ -477,6 +477,31 @@ describe("automatic check", () => {
       { action: "blur", source: "automatic", reason: HELD_REASON, actor_label: "automatic check" },
     ])
 
+    // Stored in quarantine, never at its public key, so not even the
+    // bucket's public URL can reach it; the answer still names the public
+    // key and link the file gets once a moderator lets it through.
+    const q = mod.states.get(mod.stateKey("attachment", a.bucket_key))?.quarantine_key ?? ""
+    expect(q).toMatch(/^quarantine\/[0-9a-f]{32}\/[^/]+-id\.png$/)
+    expect(stored()).toEqual([])
+    expect(bucketMod.bucket.has(q)).toBe(true)
+    expect(bucketMod.bucket.has(`${q}.thumb.webp`)).toBe(true)
+    expect(a.url).toBe(`https://fake.local/r/${a.bucket_key}`)
+    // It still belongs to the draft: a save that lists it is accepted.
+    expect(
+      await checkAttachments(
+        [
+          {
+            key: a.bucket_key,
+            name: a.name,
+            sha256: a.sha256,
+            content_type: a.content_type,
+            size_bytes: a.size_bytes,
+          },
+        ],
+        [],
+      ),
+    ).toMatchObject({ ok: true })
+
     // Not served publicly - neither the file nor its thumbnail - but moderators can look.
     expect((await read(a.bucket_key)).status).toBe(404)
     expect((await read(`${a.bucket_key}.thumb.webp`)).status).toBe(404)

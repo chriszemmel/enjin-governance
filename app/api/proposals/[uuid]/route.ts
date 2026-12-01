@@ -29,6 +29,7 @@
 import { NextResponse, type NextRequest } from "next/server"
 import { z } from "zod"
 import { getCurrentUser } from "@/lib/auth/current-user"
+import { quarantinedObjectsUnder } from "@/lib/moderation/quarantine"
 import { isDbConfigured } from "@/lib/db/client"
 import {
   deleteProposalById,
@@ -144,6 +145,13 @@ export async function DELETE(
   r2Keys = [...new Set(r2Keys)].filter(
     (k) => k.startsWith(ownPrefix) && !k.split("/").includes(".."),
   )
+  // Its withheld files sit in quarantine, outside the folder; they go too.
+  // Best-effort: without the database they can't be found, but nobody can
+  // reach them either.
+  let quarantined: string[] = []
+  if (isR2Configured() && isDbConfigured()) {
+    quarantined = await quarantinedObjectsUnder(`${ownPrefix}media/`).catch(() => [])
+  }
 
   // A draft whose batch landed but was never linked is still pinned on
   // chain, possibly from an older staged version. Its files must stay.
@@ -177,7 +185,7 @@ export async function DELETE(
 
   if (isR2Configured()) {
     try {
-      await deleteObjects(r2Keys)
+      await deleteObjects([...r2Keys, ...quarantined])
     } catch {
       // Best-effort: the DB row is gone; a stray blob is harmless and can be
       // swept later. Never fail the delete on a bucket hiccup.

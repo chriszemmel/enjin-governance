@@ -10,6 +10,7 @@
  */
 
 import "server-only"
+import { storedKeysOf } from "@/lib/moderation/quarantine"
 import { keyFromPublicUrl } from "@/lib/r2/paths"
 import { readObjectBytes, sha256Hex, statObject } from "@/lib/r2/upload"
 import type { ProposalAttachmentMeta } from "./proposal-metadata"
@@ -71,7 +72,17 @@ async function problemWith(
     saved.sha256 === claim.sha256 &&
     saved.size_bytes === claim.size_bytes &&
     saved.content_type === claim.content_type
-  const stored = await statObject(claim.key)
+  // A file held or hidden by moderators sits in quarantine; it still
+  // belongs to the proposal.
+  let storedAt = claim.key
+  let stored = null as Awaited<ReturnType<typeof statObject>>
+  for (const k of await storedKeysOf(claim.key)) {
+    stored = await statObject(k)
+    if (stored) {
+      storedAt = k
+      break
+    }
+  }
   if (!stored) {
     return unchanged
       ? null
@@ -82,7 +93,7 @@ async function problemWith(
     if (unchanged) {
       sha256 = saved.sha256
     } else {
-      const bytes = await readObjectBytes(claim.key)
+      const bytes = await readObjectBytes(storedAt)
       sha256 = bytes ? sha256Hex(bytes) : null
     }
   }

@@ -322,6 +322,11 @@ the app's domain, not the bucket's.
   changes only what the app serves and shows. It never rewrites proposal
   JSON, so EGOV1 verification stays intact, and it never touches on-chain
   data.
+- **Quarantine.** A file that may not be served (`mediaServable`) is moved
+  out of its public key to `quarantine/<128 random bits>/<name>`, recorded
+  in `moderation_state.quarantine_key`, so the bucket's own public URL
+  can't serve it either (`lib/moderation/quarantine.ts`). Held uploads are
+  stored there from the start; restoring moves a file back.
 - **Posting pauses.** Write routes that post content call
   `postingSuspendedResponse` (`lib/moderation/suspension.ts`).
 - **Automatic checks.** Optional, and only with `ANTHROPIC_API_KEY` set.

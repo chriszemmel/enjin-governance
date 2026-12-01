@@ -294,6 +294,10 @@ deposits panel on `/account` guards against that
   cannot be counted because the database is failing is not sent: the
   upload waits for a moderator, or is refused with a "try again" when the
   hold cannot be saved either.
+- A withheld file (held by the check, hidden or removed) is moved out of
+  its public key into `quarantine/<128 random bits>/`, so the bucket's own
+  public URL can't serve it either; it moves back if a moderator lets it
+  through, and is deleted from both places with the file or its draft.
 - Uploads fail closed: only an `allow` verdict, or checks switched off,
   stores a file visibly. An upload that cannot be checked - an outage of
   the checking service (timeout, rate limit, server error), a crash, an

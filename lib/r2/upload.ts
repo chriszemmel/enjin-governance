@@ -7,6 +7,8 @@
 import "server-only"
 import { createHash } from "node:crypto"
 import {
+  CopyObjectCommand,
+  DeleteObjectCommand,
   DeleteObjectsCommand,
   GetObjectCommand,
   HeadObjectCommand,
@@ -171,6 +173,33 @@ export async function readObjectBytes(key: string): Promise<Buffer | null> {
     if (name === "NoSuchKey" || name === "NotFound") return null
     throw err
   }
+}
+
+/**
+ * Move an object to another key in the same bucket: copy (with its type,
+ * cache header and sha256 metadata), then delete the original. False when
+ * there is nothing at `from`; throws when storage fails, leaving at worst
+ * a copy at both keys (moving again finishes the job).
+ */
+export async function moveObject(from: string, to: string): Promise<boolean> {
+  const client = getR2Client()
+  try {
+    await client.send(
+      new CopyObjectCommand({
+        Bucket: r2Bucket(),
+        Key: to,
+        // The source is "bucket/key", URL-encoded per segment.
+        CopySource: `${r2Bucket()}/${from.split("/").map(encodeURIComponent).join("/")}`,
+        MetadataDirective: "COPY",
+      }),
+    )
+  } catch (err) {
+    const name = (err as { name?: string } | null)?.name
+    if (name === "NoSuchKey" || name === "NotFound") return false
+    throw err
+  }
+  await client.send(new DeleteObjectCommand({ Bucket: r2Bucket(), Key: from }))
+  return true
 }
 
 /** Whether an object exists (HEAD request). */
