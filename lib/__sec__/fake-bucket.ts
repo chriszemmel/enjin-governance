@@ -24,14 +24,16 @@ export const deleteCalls: string[][] = []
 /** Every key putObject wrote, in order. */
 export const putCalls: string[] = []
 /** Make HEAD requests (stat) or uploads (put) fail, as when storage can't be reached. */
-export const faults = { stat: false, put: false }
+export const faults = { stat: false, put: false, move: false }
 
 export function resetBucket(): void {
   bucket.clear()
   deleteCalls.length = 0
   putCalls.length = 0
+  moveCalls.length = 0
   faults.stat = false
   faults.put = false
+  faults.move = false
 }
 
 /** The stored bytes of an entry, binary uploads included. */
@@ -103,6 +105,18 @@ export async function deleteObjects(keys: string[]): Promise<void> {
   const unique = [...new Set(keys.filter(Boolean))]
   deleteCalls.push(unique)
   for (const k of unique) bucket.delete(k)
+}
+
+export const moveCalls: [string, string][] = []
+
+export async function moveObject(from: string, to: string): Promise<boolean> {
+  if (faults.move) throw new Error("storage unreachable")
+  const entry = bucket.get(from)
+  if (!entry) return false
+  moveCalls.push([from, to])
+  bucket.set(to, entry)
+  bucket.delete(from)
+  return true
 }
 
 export async function readObjectText(key: string): Promise<string | null> {

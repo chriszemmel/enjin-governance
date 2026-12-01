@@ -18,13 +18,13 @@ import { z } from "zod"
 import { publicKeyHex, requireRole } from "@/lib/auth/roles"
 import { initializeWasm, isValidSs58 } from "@/lib/chain/ss58"
 import { closeReports, insertAction, setState, setSuspension } from "@/lib/db/moderation"
-import { thumbKeyFor } from "@/lib/governance/proposal-media"
 import {
   allowedActions,
   reportStatusAfter,
   stateAfter,
   type ContentAction,
 } from "@/lib/moderation/policy"
+import { objectKeysOf, syncStorage } from "@/lib/moderation/quarantine"
 import { resolveTarget } from "@/lib/moderation/targets"
 import { deleteObjects } from "@/lib/r2/upload"
 import { enforceRateLimit, RATE_LIMITS } from "@/lib/rate-limit"
@@ -138,10 +138,26 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
   if (action === "delete_file") {
     try {
-      await deleteObjects([target.id, thumbKeyFor(target.id)])
+      // Wherever it is: at its public key, in quarantine, or both.
+      await deleteObjects(await objectKeysOf(target.id))
     } catch {
       return NextResponse.json(
         { ok: false, error: "Storage error - the file was not deleted." },
+        { status: 502 },
+      )
+    }
+  } else if (target.type === "attachment") {
+    // A file that may not be served leaves its public key (the bucket's
+    // public URL would still serve it); one that may comes back. The
+    // decision above already stands, so /r answers correctly either way.
+    try {
+      await syncStorage(target.id, { state: stateAfter(action), source: "moderator" })
+    } catch {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "The decision is saved, but the file couldn't be moved. Choose the action again.",
+        },
         { status: 502 },
       )
     }

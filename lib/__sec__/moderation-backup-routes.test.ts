@@ -134,6 +134,8 @@ const MEDIA = `${FOLDER}/media/ab12cd34-roadmap.png`
 const THUMB = `${MEDIA}.thumb.webp`
 const PDF = `${FOLDER}/media/ef56ab78-budget.pdf`
 const AVATAR = "user-avatars/44444444-4444-4444-8444-444444444444.png"
+/** A withheld upload, moved out of its public key (lib/moderation/quarantine.ts). */
+const HELD = "quarantine/0123456789abcdef0123456789abcdef/aa11bb22-held.pdf"
 const UNSAFE = `proposals/${NET}/../escape.json`
 const OUTSIDE = ["other/notes.txt", "backups/manual-copy.zip"]
 /** Incompressible, and larger than one upload part. */
@@ -270,6 +272,7 @@ beforeEach(async () => {
   r2.putObject(THUMB, randomBytes(5000), { contentType: "image/webp" })
   r2.putObject(PDF, randomBytes(3000), { contentType: "application/pdf" })
   r2.putObject(AVATAR, randomBytes(2000), { contentType: "image/png" })
+  r2.putObject(HELD, randomBytes(1500), { contentType: "application/pdf" })
   r2.putObject(UNSAFE, "{}", { contentType: "application/json" })
   for (const key of OUTSIDE) r2.putObject(key, "not part of a backup")
   // Small pages, so every listing takes several requests.
@@ -397,6 +400,9 @@ describe("creating a backup", () => {
       r2.calls.filter((c) => c.command === "ListObjectsV2").map((c) => c.prefix),
     ).not.toContain("user-avatars/")
     expect(
+      r2.calls.filter((c) => c.command === "ListObjectsV2").map((c) => c.prefix),
+    ).not.toContain("quarantine/")
+    expect(
       commandsFor("GetObject")
         .map((c) => c.key)
         .sort(),
@@ -429,10 +435,10 @@ describe("creating a backup", () => {
     expect(res.status).toBe(200)
     const { key } = body.backup!
     const { files, bytes } = archive(key)
-    for (const k of [...JSON_KEYS, MEDIA, THUMB, PDF, AVATAR]) {
+    for (const k of [...JSON_KEYS, MEDIA, THUMB, PDF, AVATAR, HELD]) {
       expect(Buffer.from(files[`bucket/${k}`]!).equals(r2.objects.get(k)!.bytes), k).toBe(true)
     }
-    expect(Object.keys(files).filter((p) => p.startsWith("bucket/"))).toHaveLength(8)
+    expect(Object.keys(files).filter((p) => p.startsWith("bucket/"))).toHaveLength(9)
     expect(files[`bucket/${UNSAFE}`]).toBeUndefined()
     for (const k of OUTSIDE) expect(files[`bucket/${k}`]).toBeUndefined()
 

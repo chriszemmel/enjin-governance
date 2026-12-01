@@ -7,6 +7,7 @@ const scan = vi.hoisted(() => ({
   next: null as unknown,
   models: [] as string[],
   plan: null as unknown,
+  planError: null as Error | null,
   underLimit: true,
   usage: [] as unknown[][],
   health: [] as unknown[],
@@ -19,7 +20,10 @@ vi.mock("@/lib/moderation/scan", async (orig) => ({
   },
 }))
 vi.mock("@/lib/moderation/settings-store", () => ({
-  scanPlan: async () => scan.plan,
+  scanPlan: async () => {
+    if (scan.planError) throw scan.planError
+    return scan.plan
+  },
   reserveScan: async () => scan.underLimit,
   noteScanUsage: async (...args: unknown[]) => {
     scan.usage.push(args)
@@ -61,6 +65,7 @@ describe("checkUpload", () => {
     scan.usage = []
     scan.health = []
     scan.plan = planWith()
+    scan.planError = null
     scan.underLimit = true
   })
 
@@ -131,29 +136,43 @@ describe("checkUpload", () => {
     expect(scan.health).toEqual([])
   })
 
-  it("never blocks an upload because the check itself failed", async () => {
-    scan.next = { kind: "unavailable", reason: "timeout", cause: "outage" }
-    expect((await checkUpload(image, "a.png")).action).toBe("store")
-    scan.next = { kind: "unavailable", reason: "API 529", cause: "outage" }
-    expect((await checkUpload(image, "a.png")).action).toBe("store")
-    scan.next = { kind: "unavailable", reason: "API 429", cause: "outage" }
-    expect((await checkUpload(image, "a.png")).action).toBe("store")
-    scan.next = verdict("allow")
-    expect((await checkUpload(image, "a.png")).action).toBe("store")
+  it("holds the upload whenever the check itself fails, never storing it unchecked", async () => {
+    for (const outcome of [
+      { kind: "unavailable", reason: "timeout", cause: "outage" },
+      { kind: "unavailable", reason: "API error", cause: "outage" }, // connection or SDK timeout
+      { kind: "unavailable", reason: "API 408", cause: "outage" },
+      { kind: "unavailable", reason: "API 429", cause: "outage" },
+      { kind: "unavailable", reason: "API 500", cause: "outage" },
+      { kind: "unavailable", reason: "API 529", cause: "outage" },
+      { kind: "unavailable", reason: "API 400", cause: "input" },
+      { kind: "unavailable", reason: "API 400", cause: "config", problem: "request" },
+    ]) {
+      scan.next = outcome
+      expect(await checkUpload(image, "a.png")).toEqual({ action: "store_blurred", outcome })
+    }
+    // A crash in the check (or in preparing the image) holds it too.
     expect(
-      (
-        await checkUpload(
-          { kind: "image", jpeg: async () => Promise.reject(new Error("sharp")) },
-          "a.png",
-        )
-      ).action,
-    ).toBe("store")
+      await checkUpload(
+        { kind: "image", jpeg: async () => Promise.reject(new Error("sharp")) },
+        "a.png",
+      ),
+    ).toMatchObject({ action: "store_blurred", outcome: { kind: "unavailable", cause: "outage" } })
   })
 
-  it("posts through a broken setup like an outage, and reports it", async () => {
+  it("holds the upload when it can't tell whether checks are on", async () => {
+    scan.planError = new Error("settings unavailable")
+    scan.next = verdict("allow")
+    expect(await checkUpload(image, "a.png")).toMatchObject({
+      action: "store_blurred",
+      outcome: { kind: "unavailable", reason: "settings unavailable" },
+    })
+    expect(scan.models).toEqual([])
+  })
+
+  it("holds through a broken setup, and reports it", async () => {
     for (const problem of ["api_key", "permission", "model", "billing"]) {
       scan.next = { kind: "unavailable", reason: "API 4xx", cause: "config", problem }
-      expect((await checkUpload(image, "a.png")).action).toBe("store")
+      expect((await checkUpload(image, "a.png")).action).toBe("store_blurred")
     }
     expect(scan.health).toHaveLength(4)
     expect(scan.health[0]).toMatchObject({ cause: "config", problem: "api_key" })
@@ -161,5 +180,23 @@ describe("checkUpload", () => {
     scan.next = verdict("allow")
     await checkUpload(image, "a.png")
     expect(scan.health.at(-1)).toBe(scan.next)
+  })
+
+  it("stores a file visibly only after an allow verdict, or with checks off", async () => {
+    const outcomes: unknown[] = [
+      verdict("allow"),
+      verdict("review"),
+      verdict("block"),
+      { kind: "refused" },
+      { kind: "unavailable", reason: "timeout", cause: "outage" },
+      { kind: "unavailable", reason: "API 400", cause: "input" },
+      { kind: "unavailable", reason: "API 402", cause: "config", problem: "billing" },
+    ]
+    const stored: unknown[] = []
+    for (const outcome of outcomes) {
+      scan.next = outcome
+      if ((await checkUpload(image, "a.png")).action === "store") stored.push(outcome)
+    }
+    expect(stored).toEqual([outcomes[0]])
   })
 })

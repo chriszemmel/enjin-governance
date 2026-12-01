@@ -29,6 +29,7 @@ export type StateRow = {
   reason: string | null
   source: Source
   updated_at: Date
+  quarantine_key?: string | null
 }
 
 export type ActionRow = {
@@ -77,6 +78,7 @@ const LEDGER = [
   "013_moderation_keep_state.sql",
   "014_fellowship_referenda.sql",
   "015_drop_proposer_signature.sql",
+  "016_moderation_quarantine.sql",
 ]
 /** What moderationSchema reports (migrations 011-015 and the ledger). */
 export const schema = {
@@ -85,6 +87,7 @@ export const schema = {
   keepState: true,
   fellowship: true,
   signatureDropped: true,
+  quarantine: true,
   ledger: [...LEDGER] as string[] | null,
 }
 /** Scan checks reserved today, and whether the next reservation fits the limit. */
@@ -108,6 +111,7 @@ export const faults = {
   ping: null as Fault,
   schema: null as Fault,
   scanCount: null as Fault,
+  quarantine: null as Fault,
 }
 /** Runs inside setState before the row is written. */
 export const hooks = { onSetState: null as null | ((row: StateRow) => void) }
@@ -126,6 +130,7 @@ export function resetModeration(): void {
   schema.moderation = true
   schema.settings = true
   schema.keepState = true
+  schema.quarantine = true
   schema.ledger = [...LEDGER]
   scanUsage.reserved = 0
   scanUsage.underLimit = true
@@ -141,6 +146,7 @@ export function resetModeration(): void {
   faults.slots = null
   faults.ping = null
   faults.schema = null
+  faults.quarantine = null
   faults.scanCount = null
   hooks.onSetState = null
   actionSeq = 0
@@ -222,9 +228,25 @@ export async function setState(a: {
     reason: a.reason,
     source: a.source,
     updated_at: new Date(),
+    // The upsert leaves the column alone.
+    quarantine_key: prev?.quarantine_key ?? null,
   }
   hooks.onSetState?.(row)
   states.set(stateKey(a.targetType, a.targetId), row)
+}
+
+export async function setQuarantineKey(targetId: string, quarantineKey: string | null) {
+  if (faults.quarantine) throw faults.quarantine
+  const row = states.get(stateKey("attachment", targetId))
+  if (!row) throw new Error("no moderation state for this attachment")
+  row.quarantine_key = quarantineKey
+}
+
+export async function listQuarantined(prefix: string) {
+  if (faults.states) throw faults.states
+  return [...states.values()]
+    .filter((s) => s.target_type === "attachment" && s.quarantine_key && s.target_id.startsWith(prefix))
+    .map((s) => ({ target_id: s.target_id, quarantine_key: s.quarantine_key! }))
 }
 
 // ---- public log ----------------------------------------------------------------

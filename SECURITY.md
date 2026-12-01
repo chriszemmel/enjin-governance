@@ -294,15 +294,28 @@ deposits panel on `/account` guards against that
   cannot be counted because the database is failing is not sent: the
   upload waits for a moderator, or is refused with a "try again" when the
   hold cannot be saved either.
-- An outage of the checking service never blocks posting. An upload that
-  cannot be checked for a reason the uploader controls (an animation, a
-  long PDF, input the model rejects) waits for a moderator instead.
-- A setup problem (the key refused, the model gone, no credit left) is
-  treated like an outage, so uploads are posted unchecked. It is recorded,
-  shown to admins in **Moderation → Status** and **Settings**, and
-  reported to the moderators' Telegram chat at most once a day.
+- A withheld file (held by the check, hidden or removed) is moved out of
+  its public key into `quarantine/<128 random bits>/`, so the bucket's own
+  public URL can't serve it either; it moves back if a moderator lets it
+  through, and is deleted from both places with the file or its draft.
+- Moderators never open a withheld PDF by accident. The queue first shows
+  what it is and what it may do when opened, from a byte scan on the
+  server (JavaScript, automatic actions, launch, embedded files,
+  encryption, XFA, rich media, hidden object streams). "View in browser"
+  asks first and warns again; "Download" saves it under the extension of
+  what it really is.
+- Uploads fail closed: only an `allow` verdict, or checks switched off,
+  stores a file visibly. An upload that cannot be checked - an outage of
+  the checking service (timeout, rate limit, server error), a crash, an
+  animation, a long PDF, input the model rejects - waits for a moderator,
+  so nobody can push a file through by provoking a failure.
+- A setup problem (the key refused, the model gone, no credit left) holds
+  uploads the same way. It is recorded, shown to admins in
+  **Moderation → Status** and **Settings**, and reported to the
+  moderators' Telegram chat at most once a day.
 - If the settings cannot be read, each server keeps the ones it last read,
-  so a database outage cannot switch the checks off.
+  so a database outage cannot switch the checks off; a server that never
+  read them holds uploads instead of treating the checks as off.
 
 ### Secrets and configuration
 

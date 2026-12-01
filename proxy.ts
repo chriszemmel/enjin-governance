@@ -60,6 +60,16 @@ function hasMalformedEscape(pathname: string): boolean {
 }
 
 /**
+ * An API path with an escaped slash or backslash (`/api/x%2F`) names no
+ * route: Next then looks for a pages-router module of that name and
+ * answers 500. No API route takes a slash inside a segment, so it is a
+ * bad request. Scanners send these.
+ */
+function hasEscapedSeparator(pathname: string): boolean {
+  return pathname.startsWith("/api/") && /%(2f|5c)/i.test(pathname)
+}
+
+/**
  * User-agent fragments for social-media link unfurlers. When one of
  * these scrapes the site, we let them through without the password
  * gate so they can read og:title / og:description / og:image off the
@@ -104,7 +114,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
 
   const { pathname, search } = request.nextUrl
 
-  if (hasMalformedEscape(pathname)) {
+  if (hasMalformedEscape(pathname) || hasEscapedSeparator(pathname)) {
     return new NextResponse("Bad Request", {
       status: 400,
       headers: { "Content-Type": "text/plain; charset=utf-8" },

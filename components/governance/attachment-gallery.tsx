@@ -10,6 +10,7 @@ import {
   isWithheld,
 } from "@/components/moderation/moderation-notes"
 import type { ModerationInfo } from "@/lib/query/hooks/use-moderation"
+import { nameForType } from "@/lib/uploads/file-names"
 import { cn } from "@/lib/utils"
 
 export function formatBytes(n: number): string {
@@ -232,7 +233,7 @@ export function ImageLightbox({
                 </a>
                 <a
                   href={m.src}
-                  download={m.name}
+                  download={nameForType(m.name, m.content_type)}
                   className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-white/20 bg-white/10 px-3 py-2.5 text-sm hover:bg-white/20"
                 >
                   <Download className="w-4 h-4" />

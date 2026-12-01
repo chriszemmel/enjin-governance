@@ -149,7 +149,10 @@ async function step<T>(reason: "database" | "storage", run: () => Promise<T>): P
 
 /** Uploaded files, thumbnails and avatars (only with "Include uploaded files"). */
 const isUploadedFile = (key: string) =>
-  key.startsWith("user-avatars/") || key.includes("/media/") || !key.endsWith(".json")
+  key.startsWith("user-avatars/") ||
+  key.startsWith("quarantine/") ||
+  key.includes("/media/") ||
+  !key.endsWith(".json")
 
 /** Text compresses; images and PDFs already are, and are stored as they are. */
 const isText = (key: string) => /\.(json|txt|csv|md|svg|xml|html?)$/i.test(key)
@@ -173,6 +176,8 @@ async function bucketContents(
   const found = [
     ...(await listObjects("proposals/")),
     ...(includeMedia ? await listObjects("user-avatars/") : []),
+    // Withheld files (lib/moderation/quarantine.ts); moderation_state says whose.
+    ...(includeMedia ? await listObjects("quarantine/") : []),
   ].filter((o) => includeMedia || !isUploadedFile(o.key))
   return {
     objects: found.filter((o) => isSafeKey(o.key)),

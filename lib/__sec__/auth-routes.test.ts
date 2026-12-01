@@ -322,6 +322,27 @@ describe("POST /api/auth/nonce", () => {
   })
 })
 
+describe("development accounts", () => {
+  // //Alice: her seed ships with every Substrate node, so anyone can sign as her.
+  const ALICE = encodeAddress(
+    decodeAddress("0xd43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d"),
+    2135,
+  )
+
+  it("refuses a sign-in challenge for one, storing nothing", async () => {
+    const res = await nonceReq(ALICE)
+    expect(res.status).toBe(403)
+    expect((await res.json()).error).toMatch(/public development account/)
+    expect(io.nonces.size).toBe(0)
+  })
+
+  it("refuses to sign one in, before looking at the nonce", async () => {
+    const res = await verifyReq({ address: ALICE, nonce: "0".repeat(32), signature: "0x00" })
+    expect(res.status).toBe(403)
+    expect(io.sessions.size).toBe(0)
+  })
+})
+
 describe("POST /api/auth/verify", () => {
   it("signs in with a real signature: session cookie flags, hashed token at rest, public user shape", async () => {
     const w = await wallet()

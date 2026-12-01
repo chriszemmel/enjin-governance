@@ -36,6 +36,7 @@ vi.mock("@/lib/moderation/scan", async (orig) => ({
   ...(await orig<Record<string, unknown>>()),
   scanImage: async () => {
     ai.images += 1
+    if (ai.next instanceof Error) throw ai.next
     return ai.next
   },
 }))
@@ -146,15 +147,18 @@ describe("when the check can't be counted", () => {
 })
 
 describe("when the setup is broken", () => {
-  it("posts the upload, records the failure once and tells moderators once", async () => {
+  it("holds every upload for a moderator, records the failure once and tells moderators once", async () => {
     ai.next = { kind: "unavailable", reason: "API 400", cause: "config", problem: "billing" }
     for (let i = 0; i < 3; i += 1) {
       const { res, body } = await upload()
       expect(res.status).toBe(200)
-      expect(body.moderation).toBeNull()
+      expect(body.moderation).toBe("blurred")
+      expect(mod.states.get(mod.stateKey("attachment", body.bucket_key!))).toMatchObject({
+        state: "blurred",
+        source: "automatic",
+      })
     }
-    expect(bucketMod.putCalls.length).toBeGreaterThanOrEqual(3)
-    expect(mod.states.size).toBe(0)
+    expect(mod.reports).toHaveLength(3)
     expect(healthWrites()).toHaveLength(1)
     expect(mod.settings.get("content_scan_health")).toMatchObject({
       state: "failing",
@@ -162,20 +166,38 @@ describe("when the setup is broken", () => {
     })
     expect(notices.problems).toEqual(["The Anthropic account is out of credit."])
 
-    // The next check that gets an answer clears it.
+    // The next check that gets an answer clears it, and the file is posted.
     ai.next = {
       kind: "verdict",
       verdict: { decision: "allow", severity: "low", labels: [], explanation: "A chart." },
     }
-    await upload()
+    const { body } = await upload()
+    expect(body.moderation).toBeNull()
     expect(mod.settings.get("content_scan_health")).toMatchObject({ state: "ok" })
     expect(healthWrites()).toHaveLength(2)
   })
+})
 
-  it("leaves the record alone during an ordinary outage", async () => {
-    ai.next = { kind: "unavailable", reason: "API 529", cause: "outage" }
-    expect((await upload()).res.status).toBe(200)
-    expect(healthWrites()).toEqual([])
-    expect(notices.problems).toEqual([])
+describe("during an outage", () => {
+  for (const reason of ["timeout", "API 429", "API 500", "API 529"]) {
+    it(`holds the upload for a moderator (${reason}), never storing it unchecked`, async () => {
+      ai.next = { kind: "unavailable", reason, cause: "outage" }
+      const { res, body } = await upload()
+      expect(res.status).toBe(200)
+      expect(body.moderation).toBe("blurred")
+      expect(mod.states.get(mod.stateKey("attachment", body.bucket_key!))?.state).toBe("blurred")
+      expect(mod.reports[0]!.details).toMatchObject({
+        explanation: `Not checked automatically (${reason}); please review.`,
+      })
+      // An ordinary outage isn't a broken setup.
+      expect(healthWrites()).toEqual([])
+      expect(notices.problems).toEqual([])
+    })
+  }
+
+  it("holds the upload when the check crashes", async () => {
+    ai.next = new Error("socket hang up")
+    const { body } = await upload()
+    expect(body.moderation).toBe("blurred")
   })
 })

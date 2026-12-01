@@ -322,6 +322,11 @@ the app's domain, not the bucket's.
   changes only what the app serves and shows. It never rewrites proposal
   JSON, so EGOV1 verification stays intact, and it never touches on-chain
   data.
+- **Quarantine.** A file that may not be served (`mediaServable`) is moved
+  out of its public key to `quarantine/<128 random bits>/<name>`, recorded
+  in `moderation_state.quarantine_key`, so the bucket's own public URL
+  can't serve it either (`lib/moderation/quarantine.ts`). Held uploads are
+  stored there from the start; restoring moves a file back.
 - **Posting pauses.** Write routes that post content call
   `postingSuspendedResponse` (`lib/moderation/suspension.ts`).
 - **Automatic checks.** Optional, and only with `ANTHROPIC_API_KEY` set.
@@ -332,7 +337,9 @@ the app's domain, not the bucket's.
   Moderation → Settings, which lists the supported models and their prices.
   Settings live in `moderation_settings` and are cached for 30 seconds per
   instance; after a failed read an instance keeps the settings it last
-  read. An API outage never blocks posting.
+  read, and one that never read them holds uploads. Uploads fail closed:
+  only an `allow` verdict (or checks switched off) stores a file visibly;
+  an outage, a setup problem or a crash holds it for a moderator.
 - **Check health.** `classifyApiError` (`lib/moderation/scan.ts`) sorts a
   failed check into an outage, a problem with the item, or a setup problem
   (key, permission, model, credit, request format). `noteScanHealth`

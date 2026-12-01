@@ -10,21 +10,24 @@
  *                 entry, never hide anything.
  *
  * What is checked, with which model and how many times a day comes from
- * the admin settings (settings-store.ts). An outage (timeout, server
- * error) or a broken setup (key refused, model retired, no credit) never
- * blocks posting - the item is handled as if checks were off; a broken
- * setup is recorded for admins (scan-health.ts). An upload that can't be
- * checked for a reason the uploader controls (too long, animated, rejected
- * as input), after the daily limit, or when the check can't be counted
- * waits for a moderator instead, so nobody can force a file through
- * unchecked.
+ * the admin settings (settings-store.ts). Uploads fail closed: only an
+ * "allow" verdict, or checks deliberately switched off, stores a file
+ * visibly. Every check that doesn't end in a verdict - an outage (timeout,
+ * rate limit, server error), a broken setup (key refused, model retired,
+ * no credit), a crash, unreadable settings, the daily limit, a check that
+ * can't be counted, or a file the uploader made uncheckable - holds the
+ * upload for a moderator, so nobody can force a file through unchecked by
+ * provoking a failure. A broken setup is also recorded for admins
+ * (scan-health.ts). Text is only ever flagged after posting, so a failed
+ * text check just skips the flag.
  */
 
 import "server-only"
 import { after } from "next/server"
-import { insertAction, insertReport, setState } from "@/lib/db/moderation"
+import { insertAction, insertReport, setQuarantineKey, setState } from "@/lib/db/moderation"
 import { env } from "@/lib/env"
 import { notifyNewReport } from "./notify"
+import { newQuarantineKey } from "./quarantine"
 import { categoryFor, scanImage, scanPdf, scanText, type ScanOutcome } from "./scan"
 import { noteScanHealth } from "./scan-health"
 import { noteScanUsage, reserveScan, scanPlan } from "./settings-store"
@@ -46,15 +49,10 @@ export function pdfPageEstimate(bytes: Buffer): number {
   return bytes.toString("latin1").match(/\/Type\s*\/Page(?![a-zA-Z])/g)?.length ?? 0
 }
 
-const hold = (reason: string): UploadDecision => ({
+const hold = (reason: string, cause: "input" | "outage" = "input"): UploadDecision => ({
   action: "store_blurred",
-  outcome: { kind: "unavailable", reason, cause: "input" },
+  outcome: { kind: "unavailable", reason, cause },
 })
-
-/** Not an outage: this item itself couldn't be checked. */
-function inputRejected(outcome: ScanOutcome): boolean {
-  return outcome.kind === "unavailable" && outcome.cause === "input"
-}
 
 export async function checkUpload(
   content:
@@ -67,8 +65,10 @@ export async function checkUpload(
   try {
     plan = await scanPlan(kind)
   } catch {
-    return { action: "store" }
+    // Can't tell whether checks are on: hold rather than guess "off".
+    return hold("settings unavailable", "outage")
   }
+  // Checks (or checks of this kind) deliberately off.
   if (!plan) return { action: "store" }
 
   // Only the first frame of an animation would be seen, and a very long
@@ -93,13 +93,12 @@ export async function checkUpload(
         ? await scanPdf(content.bytes, { model: plan.model, fileName })
         : await scanImage(await content.jpeg(), { model: plan.model, fileName })
   } catch {
-    return { action: "store" }
+    return hold("check failed", "outage")
   }
   await Promise.all([noteScanUsage(kind, plan.model, outcome), noteScanHealth(outcome)])
-  if (outcome.kind === "refused" || inputRejected(outcome)) {
-    return { action: "store_blurred", outcome }
-  }
-  if (outcome.kind !== "verdict") return { action: "store" }
+  // A refusal, an outage, a broken setup or an unusable answer: no verdict,
+  // so a person decides.
+  if (outcome.kind !== "verdict") return { action: "store_blurred", outcome }
   const v = outcome.verdict
   if (v.decision === "block") {
     if (plan.settings.onClearViolation === "hold") return { action: "store_blurred", outcome }
@@ -108,7 +107,8 @@ export async function checkUpload(
       message: `This file can't be published: ${v.explanation} If you think this is wrong, ask a moderator.`,
     }
   }
-  return v.decision === "review" ? { action: "store_blurred", outcome } : { action: "store" }
+  if (v.decision === "allow") return { action: "store" }
+  return { action: "store_blurred", outcome }
 }
 
 function detailsOf(outcome: ScanOutcome) {
@@ -132,10 +132,12 @@ const HELD_REASON = "Held for a moderator by the automatic check."
 
 /**
  * Hold an upload for a moderator. Called before the file is stored, so it
- * is never served, not even for a moment; throws if the hold can't be
- * saved, and the upload must then be refused.
+ * is never served, not even for a moment. Returns the quarantine key the
+ * file must be stored under instead of its public key (quarantine.ts), so
+ * not even the bucket's public URL can reach it. Throws if the hold can't
+ * be saved, and the upload must then be refused.
  */
-export async function holdUpload(key: string, proposalId: string | null) {
+export async function holdUpload(key: string, proposalId: string | null): Promise<string> {
   await setState({
     targetType: "attachment",
     targetId: key,
@@ -145,6 +147,9 @@ export async function holdUpload(key: string, proposalId: string | null) {
     reason: HELD_REASON,
     source: "automatic",
   })
+  const stored = newQuarantineKey(key)
+  await setQuarantineKey(key, stored)
+  return stored
 }
 
 /** Log a held upload publicly and put it in the moderators' queue. */
@@ -206,7 +211,7 @@ export function flagText(a: {
   if (!env.ANTHROPIC_API_KEY || !a.text.trim()) return
   const kind = a.targetType === "proposal" ? "proposals" : "comments"
   after(async () => {
-    const plan = await scanPlan(kind)
+    const plan = await scanPlan(kind).catch(() => null)
     if (!plan) return
     // Long text is checked piece by piece, so nothing hides past the end
     // of the first piece; the first piece that isn't fine is reported.
