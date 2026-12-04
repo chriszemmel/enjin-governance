@@ -215,9 +215,9 @@ function claimRow(
         note:
           payout.spendIndex == null
             ? "Several open spends match this one, so it can't be claimed from here yet. Try again in a moment."
-            : `${
-                expiry != null ? `Expires ${whenText(expiry, currentBlock, true)}. ` : ""
-              }Anyone can trigger this, the beneficiary receives it.`,
+            : `Goes to the beneficiary.${
+                expiry != null ? ` Claim it by ${whenText(expiry, currentBlock, true)}.` : ""
+              }`,
         noteTone: "muted",
         state: "active",
         when: { main: "Open" },
@@ -276,7 +276,7 @@ function claimRow(
       return {
         key: "payout",
         label,
-        note: "You claim it yourself once the call has run.",
+        note: "Goes to the beneficiary. Claim it once the call has run.",
         noteTone: "muted",
         state: payout.state === "upcoming" ? "upcoming" : "unknown",
         dashed: true,

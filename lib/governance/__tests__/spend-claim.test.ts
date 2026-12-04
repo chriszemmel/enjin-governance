@@ -503,7 +503,7 @@ describe("the lifecycle of a treasury.spend", () => {
     expect(stepRows(lc, HEAD, "200,000 ENJ").at(-1)).toMatchObject({
       key: "payout",
       label: "Payout · 200,000 ENJ",
-      note: "You claim it yourself once the call has run.",
+      note: "Goes to the beneficiary. Claim it once the call has run.",
       state: "upcoming",
       dashed: true,
       when: { main: "Pending" },
@@ -526,7 +526,7 @@ describe("the lifecycle of a treasury.spend", () => {
       action: { kind: "claim", spendIndex: 0 },
     })
     expect(row?.note).toMatch(
-      /^Expires ≈ \w{3} \d+, \d{4}\. Anyone can trigger this, the beneficiary receives it\.$|^Expires ≈ \w{3} \d+\. Anyone can trigger this, the beneficiary receives it\.$/,
+      /^Goes to the beneficiary\. Claim it by ≈ \w{3} \d+(, \d{4})?\.$/,
     )
     expect(row?.action?.expires).toMatch(/^≈ /)
     expect(heroFor(lc, HEAD)).toMatchObject({ unit: "left to claim", approved: true })
