@@ -143,7 +143,8 @@
   the 0.1x-6x tiers. "One whale or many holders" at a glance.
 - **Lifecycle from prepare to payout** - Prepare, Decide, Confirm, Enact
   and, for treasury spends, Payout, each with its date and the chain
-  events behind it. Enact follows the scheduler, so an approved referendum
+  events behind it. A `treasury.spend` is claimed from the card once it is
+  enacted: anyone can sign the claim, and the funds go to the beneficiary. Enact follows the scheduler, so an approved referendum
   stays "scheduled" until its call has run. A referendum that waits for
   its decision deposit says so and shows the amount it needs.
 - **Conviction voting** - Aye, Nay or Abstain (a `SplitAbstain` vote that
@@ -309,7 +310,7 @@
   Active / Approved / Rejected / Cancelled / Timed out). Cards show
   tally split-bar, track badge, lifecycle stage.
 - **`/proposals/[index]`** - full detail page: treasury-request
-  summary card when the call is `treasury.spend_local`, address links
+  summary card when the call is `treasury.spend` or `treasury.spend_local`, address links
   on every account reference (SS58 / hex pubkey re-encoded to the
   chain's prefix), votes list with profile enrichment, participation
   graph, votes swiper, vote panel, decision/submission deposit cards.
@@ -602,7 +603,7 @@ binding - see [GOVERNANCE_FLOW](docs/GOVERNANCE_FLOW.md#filing-a-proposal)):
 
 ```text
 utility.batchAll([
-  preimage.notePreimage(<treasury.spendLocal call bytes>),
+  preimage.notePreimage(<treasury.spend call bytes>),
   referenda.submit(<track origin>, Lookup{hash, len}, <enactment>),
   preimage.notePreimage('EGOV1:{"u":"<json url>","h":"<sha256>"}'),
   referenda.setMetadata(<index>, blake2_256(<envelope bytes>)),
