@@ -102,9 +102,12 @@ export function PreimageDisplay({
             <p className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1">
               Call
             </p>
-            <p className="font-mono text-sm text-foreground">
+            {/* Long names (whitelist.dispatchWhitelistedCallWithPreimage) wrap
+                after the dot first, then anywhere, never past the card. */}
+            <p className="font-mono text-sm text-foreground [overflow-wrap:anywhere]">
               <span className="text-primary">{data.section}</span>
               <span className="text-muted-foreground">.</span>
+              <wbr />
               <span>{data.method}</span>
             </p>
           </div>

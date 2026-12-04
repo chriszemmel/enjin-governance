@@ -35,6 +35,7 @@ export type StatusInputs = {
       keepState: boolean
       fellowship: boolean
       signatureDropped: boolean
+      quarantine: boolean
       ledger: string[] | null
     } | null
   }
@@ -111,6 +112,7 @@ const MIGRATIONS = [
   { id: "migration-012", n: "012", label: "Migration 012: check settings", key: "settings" },
   { id: "migration-013", n: "013", label: "Migration 013: keep decisions", key: "keepState" },
   { id: "migration-014", n: "014", label: "Migration 014: fellowship referenda", key: "fellowship" },
+  { id: "migration-016", n: "016", label: "Migration 016: quarantine withheld files", key: "quarantine" },
 ] as const
 
 function databaseSection(db: StatusInputs["database"]): StatusSection {

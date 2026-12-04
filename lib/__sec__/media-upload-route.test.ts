@@ -110,6 +110,7 @@ import { checkAttachments, cleanAttachmentName } from "@/lib/governance/attachme
 import { DEFAULT_SCAN_SETTINGS, type ScanSettings } from "@/lib/moderation/scan-settings"
 import { resetScanSettingsCache } from "@/lib/moderation/settings-store"
 import { ownMediaKey } from "@/lib/r2/paths"
+import { nameForType } from "@/lib/uploads/file-names"
 import { MAX_UPLOAD_BYTES } from "@/lib/uploads/limits"
 import { POST } from "@/app/api/proposals/[uuid]/media/route"
 import { GET as MEDIA } from "@/app/api/moderation/media/route"
@@ -152,6 +153,7 @@ function upload(
   id: string,
   file: { bytes: Buffer; name?: string; type?: string } | null,
   network: string | null = NET,
+  ip?: string,
 ) {
   const form = new FormData()
   if (file) {
@@ -167,6 +169,7 @@ function upload(
     new NextRequest(`https://gov.test/api/proposals/${id}/media${query}`, {
       method: "POST",
       body: form,
+      ...(ip ? { headers: { "x-forwarded-for": ip } } : {}),
     }),
     { params: Promise.resolve({ uuid: id }) },
   )
@@ -260,6 +263,23 @@ describe("who may upload", () => {
     signIn(BOB)
     expect((await upload(PID, { bytes: pdf(), type: "application/pdf" })).status).toBe(200)
   })
+
+  it("is rate-limited per IP too, so fresh wallets from one machine share 60 uploads", async () => {
+    scanWith({ enabled: false })
+    const file = () => ({ bytes: pdf(), type: "application/pdf" })
+    for (let w = 0; w < 3; w += 1) {
+      auth.user = { id: `wallet-${w}`, address: ALICE, handle: null }
+      for (let i = 0; i < 20; i += 1) {
+        expect((await upload(PID, file(), NET, "198.51.100.7")).status).toBe(200)
+      }
+    }
+    auth.user = { id: "wallet-3", address: ALICE, handle: null }
+    const res = await upload(PID, file(), NET, "198.51.100.7")
+    expect(res.status).toBe(429)
+    expect(Number(res.headers.get("Retry-After"))).toBeGreaterThan(0)
+    // Another sender is unaffected.
+    expect((await upload(PID, file(), NET, "203.0.113.9")).status).toBe(200)
+  })
 })
 
 describe("what may be uploaded", () => {
@@ -326,6 +346,16 @@ describe("what may be uploaded", () => {
     const asJpeg = await answer(await upload(PID, { bytes: await png(), type: "image/jpeg" }))
     expect(asJpeg.content_type).toBe("image/png")
     expect(bucketMod.bucket.get(asJpeg.bucket_key)?.contentType).toBe("image/png")
+
+    // ...and named as what it is: a PDF called "evil.html" can't be saved
+    // by a download as a web page.
+    const html = await answer(
+      await upload(PID, { bytes: pdf(), name: "evil.html", type: "application/pdf" }),
+    )
+    expect(html.bucket_key).toMatch(/-evil\.pdf$/)
+    expect(html.name).toBe("evil.pdf")
+    expect(asPng.bucket_key).toMatch(/-a\.pdf$/)
+    expect(asPng.name).toBe("a.pdf")
   })
 
   it("stores the cleaned image and a thumbnail, and answers with the stored file's own details", async () => {
@@ -399,14 +429,15 @@ describe("what may be uploaded", () => {
         new RegExp(`^proposals/${NET}/${PID}/media/[0-9a-f]{8}-[A-Za-z0-9._-]+$`),
       )
       expect(a.bucket_key.endsWith(".thumb.webp")).toBe(false)
-      expect(a.name).toBe(cleanAttachmentName(name))
+      // Cleaned, and named as the PNG it is.
+      expect(a.name).toBe(nameForType(cleanAttachmentName(name), "image/png"))
       expect([...a.name].every((ch) => ch >= " " && ch !== "\u200b" && ch !== "\u202e")).toBe(true)
     }
     expect(keys.map((k) => k.slice(k.lastIndexOf("/") + 10))).toEqual([
       ".._.._user-avatars_x_gnp.exe_.png",
-      ".._.._proposal.json",
+      ".._.._proposal.png",
       "2e_2e_2fproposal.png",
-      "photo-thumb.webp",
+      "photo.thumb.png", // a PNG, so no longer a would-be thumbnail name
       "spaced_name_.png",
     ])
     const again = await answer(await upload(PID, { bytes: await png(), name: names[0] }))
@@ -477,6 +508,31 @@ describe("automatic check", () => {
       { action: "blur", source: "automatic", reason: HELD_REASON, actor_label: "automatic check" },
     ])
 
+    // Stored in quarantine, never at its public key, so not even the
+    // bucket's public URL can reach it; the answer still names the public
+    // key and link the file gets once a moderator lets it through.
+    const q = mod.states.get(mod.stateKey("attachment", a.bucket_key))?.quarantine_key ?? ""
+    expect(q).toMatch(/^quarantine\/[0-9a-f]{32}\/[^/]+-id\.png$/)
+    expect(stored()).toEqual([])
+    expect(bucketMod.bucket.has(q)).toBe(true)
+    expect(bucketMod.bucket.has(`${q}.thumb.webp`)).toBe(true)
+    expect(a.url).toBe(`https://fake.local/r/${a.bucket_key}`)
+    // It still belongs to the draft: a save that lists it is accepted.
+    expect(
+      await checkAttachments(
+        [
+          {
+            key: a.bucket_key,
+            name: a.name,
+            sha256: a.sha256,
+            content_type: a.content_type,
+            size_bytes: a.size_bytes,
+          },
+        ],
+        [],
+      ),
+    ).toMatchObject({ ok: true })
+
     // Not served publicly - neither the file nor its thumbnail - but moderators can look.
     expect((await read(a.bucket_key)).status).toBe(404)
     expect((await read(`${a.bucket_key}.thumb.webp`)).status).toBe(404)
@@ -495,6 +551,49 @@ describe("automatic check", () => {
     expect(logged).toContain(HELD_REASON)
     expect(logged).not.toContain("Jane")
     expect(logged).not.toContain("passport")
+  })
+
+  it("lets moderators see what a held PDF may do before opening it, and download it safely", async () => {
+    ai.next = verdict("review")
+    const evil = Buffer.from(
+      "%PDF-1.7\n<< /Type /Page >>\n<< /OpenAction << /S /JavaScript /JS (app.alert(1)) >> >>\n%%EOF\n",
+    )
+    const a = await answer(
+      await upload(PID, { bytes: evil, name: "evil.html", type: "application/pdf" }),
+    )
+    expect(a.moderation).toBe("blurred")
+    const media = (mode: string) =>
+      MEDIA(
+        new NextRequest(
+          `https://gov.test/api/moderation/media?key=${encodeURIComponent(a.bucket_key)}${mode}`,
+        ),
+      )
+    expect((await media("&inspect=1")).status).toBe(403)
+    signIn(MOD)
+
+    const info = await media("&inspect=1")
+    expect(info.status).toBe(200)
+    expect(info.headers.get("cache-control")).toBe("private, no-store")
+    expect(await info.json()).toEqual({
+      ok: true,
+      name: "evil.pdf",
+      content_type: "application/pdf",
+      size_bytes: evil.byteLength,
+      risks: [
+        { id: "javascript", label: "Contains JavaScript", severe: true },
+        { id: "auto_action", label: "Runs an action when opened", severe: false },
+      ],
+    })
+
+    const download = await media("&download=1")
+    expect(download.status).toBe(200)
+    expect(download.headers.get("content-disposition")).toBe('attachment; filename="evil.pdf"')
+    expect(download.headers.get("content-type")).toBe("application/pdf")
+    expect(download.headers.get("x-content-type-options")).toBe("nosniff")
+    expect(Buffer.from(await download.arrayBuffer()).equals(evil)).toBe(true)
+
+    const view = await media("")
+    expect(view.headers.get("content-disposition")).toBe('inline; filename="evil.pdf"')
   })
 
   it("holds a clear violation instead of rejecting it when admins chose that", async () => {
@@ -549,17 +648,17 @@ describe("automatic check", () => {
     expect(stored()).toEqual([a.bucket_key])
   })
 
-  it("never blocks an upload on an outage, and checks nothing when switched off", async () => {
+  it("holds an upload for a moderator on an outage, and checks nothing when switched off", async () => {
     ai.next = { kind: "unavailable", reason: "API 529", cause: "outage" }
     const outage = await upload(PID, { bytes: await png() })
     expect(outage.status).toBe(200)
-    expect((await answer(outage)).moderation).toBeNull()
+    expect((await answer(outage)).moderation).toBe("blurred")
     ai.fail = true
     const thrown = await upload(PID, { bytes: await png() })
     expect(thrown.status).toBe(200)
-    expect((await answer(thrown)).moderation).toBeNull()
+    expect((await answer(thrown)).moderation).toBe("blurred")
     expect(ai.images).toHaveLength(2)
-    expect(mod.states.size).toBe(0)
+    expect(mod.states.size).toBe(2)
 
     scanWith({ images: false })
     ai.next = verdict("block")

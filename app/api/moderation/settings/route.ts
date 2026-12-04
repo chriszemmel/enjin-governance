@@ -21,10 +21,16 @@ export async function GET(): Promise<NextResponse> {
   const admin = await requireRole("admin")
   if (admin instanceof NextResponse) return admin
   const [settings, today, usage] = await Promise.all([
-    getScanSettings(),
+    getScanSettings().catch(() => null),
     scanChecksToday().catch(() => null),
     scanUsageThisMonth().catch(() => null),
   ])
+  if (!settings) {
+    return NextResponse.json(
+      { ok: false, error: "The settings couldn't be read. Try again in a minute." },
+      { status: 503, headers: { "Cache-Control": "no-store" } },
+    )
+  }
   const month = usage?.map((u) => ({
     ...u,
     cost_usd: costUsd(u.model, u.input_tokens, u.output_tokens),

@@ -131,6 +131,23 @@ describe("a path with a malformed %-escape", () => {
     expect(passes(await proxy(req("/user/%C3%A9t%C3%A9")))).toBe(true)
   })
 
+  it("also answers 400 for an escaped slash or backslash in an API path", async () => {
+    for (const status of ["OFF", "ON"]) {
+      vi.stubEnv("SITE_PASSWORD_STATUS", status)
+      for (const path of [
+        "/api/moderation/backup%2F",
+        "/api/moderation/backup%2f",
+        "/api/moderation%2Fbackup",
+        "/api/proposals/x%5C..%5Cy",
+      ]) {
+        expect((await proxy(req(path))).status, `${status} ${path}`).toBe(400)
+      }
+    }
+    // Elsewhere an escaped slash is left to the page (it 404s there).
+    vi.stubEnv("SITE_PASSWORD_STATUS", "OFF")
+    expect(passes(await proxy(req("/proposals/a%2Fb")))).toBe(true)
+  })
+
   it("is still checked after CSRF, which answers first", async () => {
     const res = await proxy(
       req("/api/%E0%A4%A", { method: "POST", headers: { origin: "https://evil.example" } }),

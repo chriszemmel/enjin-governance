@@ -7,7 +7,8 @@
  * If the settings table doesn't exist (migration 012 not applied) the
  * defaults apply, which means checks are off. A database error keeps the
  * settings this server last read and tries again a few seconds later, so
- * a short outage can't switch the checks off.
+ * a short outage can't switch the checks off; a server that never read
+ * them throws instead of guessing "off" (callers hold uploads then).
  */
 
 import "server-only"
@@ -42,11 +43,20 @@ export async function getScanSettings(): Promise<ScanSettings> {
       cached = { at: Date.now(), value: DEFAULT_SCAN_SETTINGS }
       return DEFAULT_SCAN_SETTINGS
     }
-    // Database down: keep what this server last read (off if it never read
-    // any), and try again in a few seconds.
-    const value = cached?.value ?? DEFAULT_SCAN_SETTINGS
-    cached = { at: Date.now() - CACHE_MS + RETRY_MS, value }
-    return value
+    // Database down: keep what this server last read and try again in a
+    // few seconds. A server that never read them can't tell whether checks
+    // are on, and must not treat them as off.
+    if (!cached) throw new ScanSettingsUnavailableError(err)
+    cached = { at: Date.now() - CACHE_MS + RETRY_MS, value: cached.value }
+    return cached.value
+  }
+}
+
+/** The settings couldn't be read and this server has none cached. */
+export class ScanSettingsUnavailableError extends Error {
+  constructor(cause: unknown) {
+    super("Content-check settings couldn't be read", { cause })
+    this.name = "ScanSettingsUnavailableError"
   }
 }
 
@@ -76,6 +86,7 @@ type ScanPlan = { model: ScanModel; settings: ScanSettings }
 /**
  * The model to check an item of this kind with, or null when items of this
  * kind aren't checked: no API key, checks off, or this kind switched off.
+ * Throws ScanSettingsUnavailableError when that can't be told.
  */
 export async function scanPlan(kind: ScanKind): Promise<ScanPlan | null> {
   if (!env.ANTHROPIC_API_KEY) return null

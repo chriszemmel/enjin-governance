@@ -1,7 +1,7 @@
 /**
  * The Status tab's database probes against real Postgres (PGlite, with
  * every migration in scripts/ applied as `pnpm db:migrate` does): the
- * migrations 011-015 are judged by their tables, columns and constraints,
+ * migrations 011-016 are judged by their tables, columns and constraints,
  * and the ledger is only extra information.
  */
 import { describe, expect, it, vi } from "vitest"
@@ -23,12 +23,14 @@ describe("moderationSchema", () => {
       keepState: true,
       fellowship: true,
       signatureDropped: true,
+      quarantine: true,
       ledger: [
         "011_moderation.sql",
         "012_moderation_settings.sql",
         "013_moderation_keep_state.sql",
         "014_fellowship_referenda.sql",
         "015_drop_proposer_signature.sql",
+        "016_moderation_quarantine.sql",
       ],
     })
 
@@ -45,11 +47,14 @@ describe("moderationSchema", () => {
     // Applied by hand: no ledger, the tables tell.
     await db.sql.query("ALTER TABLE moderation_actions DROP COLUMN referenda_pallet")
     expect((await moderationSchema()).fellowship).toBe(false)
+    await db.sql.query("ALTER TABLE moderation_state DROP COLUMN quarantine_key")
+    expect((await moderationSchema()).quarantine).toBe(false)
 
     await db.sql.query("DROP TABLE _migrations")
     expect(await moderationSchema()).toMatchObject({
       moderation: true,
       signatureDropped: true,
+      quarantine: false,
       ledger: null,
     })
     // Before 015: 1.0's column is still there.

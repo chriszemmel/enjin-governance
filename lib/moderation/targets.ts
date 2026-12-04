@@ -14,8 +14,8 @@ import "server-only"
 import { getCommentById } from "@/lib/db/comments"
 import { getProposalById, type ProposalRow } from "@/lib/db/proposals"
 import { ownMediaKey } from "@/lib/r2/paths"
-import { objectExists } from "@/lib/r2/upload"
 import { parseMediaKey, type ModerationTarget } from "./policy"
+import { attachmentStored } from "./quarantine"
 
 type ResolvedTarget = {
   type: ModerationTarget
@@ -46,7 +46,7 @@ export async function resolveTarget(
         ? { type, id: key, proposal, network: proposal.network }
         : null
     }
-    return (await objectExists(key).catch(() => false))
+    return (await attachmentStored(key).catch(() => false))
       ? { type, id: key, proposal: null, network: parsed.network }
       : null
   }

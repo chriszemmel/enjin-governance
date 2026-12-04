@@ -17,7 +17,7 @@ import { REPORT_CATEGORIES } from "@/lib/moderation/policy"
 import { postingSuspendedResponse } from "@/lib/moderation/suspension"
 import { resolveTarget } from "@/lib/moderation/targets"
 import { enforceRateLimit, RATE_LIMITS } from "@/lib/rate-limit"
-import { objectExists } from "@/lib/r2/upload"
+import { attachmentStored } from "@/lib/moderation/quarantine"
 
 export const runtime = "nodejs"
 
@@ -58,7 +58,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   const target = await resolveTarget(parsed.target_type, parsed.target_id)
   // A file must exist to be reported; made-up keys would only fill the queue.
   const missingFile =
-    target?.type === "attachment" && !(await objectExists(target.id).catch(() => false))
+    target?.type === "attachment" && !(await attachmentStored(target.id).catch(() => false))
   if (!target || missingFile) {
     return NextResponse.json({ ok: false, error: "That item doesn't exist." }, { status: 404 })
   }

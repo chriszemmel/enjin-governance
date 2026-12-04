@@ -101,6 +101,7 @@ describe("migrations", () => {
       "013_moderation_keep_state.sql",
       "014_fellowship_referenda.sql",
       "015_drop_proposer_signature.sql",
+      "016_moderation_quarantine.sql",
     ])
   })
 

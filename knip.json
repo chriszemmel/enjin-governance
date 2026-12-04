@@ -44,7 +44,6 @@
     "tw-animate-css",
     "@hookform/resolvers",
     "@radix-ui/react-accordion",
-    "@radix-ui/react-alert-dialog",
     "@radix-ui/react-aspect-ratio",
     "@radix-ui/react-avatar",
     "@radix-ui/react-collapsible",

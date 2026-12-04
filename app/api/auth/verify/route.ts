@@ -13,7 +13,8 @@ import {
   verifySignature,
 } from "@/lib/auth/siwe"
 import { enforceRateLimit, ipFromHeaders, RATE_LIMITS } from "@/lib/rate-limit"
-import { initializeWasm, isValidSs58 } from "@/lib/chain/ss58"
+import { initializeWasm, isValidSs58, publicKeyOf } from "@/lib/chain/ss58"
+import { DEV_ACCOUNT_ERROR, isDevPublicKey } from "@/lib/auth/dev-keys"
 import { signInFormatError, signInNetworkOf } from "@/lib/auth/sign-in-network"
 
 export const runtime = "nodejs"
@@ -70,6 +71,10 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       { ok: false, error: signInFormatError() },
       { status: 400 },
     )
+  }
+  // Substrate's development accounts (//Alice ...) have a published seed.
+  if (isDevPublicKey(`0x${publicKeyOf(parsed.address)}`)) {
+    return NextResponse.json({ ok: false, error: DEV_ACCOUNT_ERROR }, { status: 403 })
   }
 
   // The nonce row carries the exact message we handed to the wallet

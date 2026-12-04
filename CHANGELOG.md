@@ -3,7 +3,7 @@
 All notable changes to Enjin Governance. Versions follow
 [semantic versioning](https://semver.org/); dates are UTC.
 
-## 2.0.8 - 2026-11-26
+## 2.0.9 - 2026-12-04
 
 - **Claim a `treasury.spend` payout:** since runtime 1082 a `spend_local`
   waits up to 24 days for the next spend period. A referendum whose call is
@@ -33,6 +33,28 @@ All notable changes to Enjin Governance. Versions follow
 - **The proposal page says a `treasury.spend` is claimed:** the line under a
   treasury request said the referendum "pays the beneficiary", which is true
   of `spend_local` only. Its spend-limit warning now covers `treasury.spend`.
+
+## 2.0.8 - 2026-12-01
+
+- **Uploads wait for a moderator when the check can't decide:** if the
+  automatic content check times out, is rate-limited or fails for any other
+  reason, the file is held for a moderator instead of being published. Only
+  a clear "allow" publishes a file.
+- **Held and hidden files are locked away:** a file moderators hold or hide
+  moves out of public reach, including the storage provider's own link, and
+  comes back when they approve it.
+- **Moderators see what a PDF does before opening it:** the queue lists
+  scripts, automatic actions, embedded files and the like, asks before
+  opening, and a download saves the file under its real type.
+- **Files are named after what they are:** a file can't carry another
+  type's extension in its link, its listing or its download.
+- **Smaller hardening:** uploads are limited per connection as well as per
+  wallet, sign-in refuses Substrate's public development accounts, malformed
+  API paths get a plain 400, and proposal files are read straight from
+  storage.
+- **Long call names wrap:** a call such as
+  `whitelist.dispatchWhitelistedCallWithPreimage` stays inside its card on
+  a phone.
 
 ## 2.0.7 - 2026-11-25
 
