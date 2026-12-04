@@ -4,9 +4,10 @@
  * `treasury.spend_local` doesn't pay anyone itself: it stores a treasury
  * proposal (`treasury.proposals(i)`, with `i` appended to
  * `treasury.approvals`) and emits `SpendApproved`. The treasury pays the
- * approved proposals in its `on_initialize` at the next spend period - the
- * blocks divisible by `treasury.spendPeriod` (14,400 on Enjin Relay) - if
- * the pot covers them, and removes them from both. Mainnet referendum #12
+ * approved proposals in its `on_initialize` at the next spend period - every
+ * `treasury.spendPeriod` blocks from `treasury.lastSpendPeriod` (345,600 on
+ * Enjin Relay since runtime 1082, 14,400 before; see `nextSpendPeriodBlock`)
+ * - if the pot covers them, and removes them from both. Mainnet referendum #12
  * was enacted at 17,547,682 and its proposal #6 was awarded at 17,553,600.
  */
 

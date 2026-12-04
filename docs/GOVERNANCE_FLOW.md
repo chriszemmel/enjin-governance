@@ -149,8 +149,9 @@ page, and `LifecycleMini` as a bar on cards. It returns:
   (or Rejected, Timed out, ...), Enactment scheduled / Executed, Payout.
   `≈` marks an estimate. A decided referendum's earlier blocks come from
   its history (`context.history`, the row before the decision).
-- **The payout** of a treasury `spend_local`, shown as one line under the
-  stepper (not a fifth column).
+- **The payout** of a treasury spend, shown as one line under the stepper
+  (not a fifth column): paid at a spend period for a `spend_local`,
+  claimed with `treasury.payout` for a `treasury.spend`.
 
 **Enactment.** Approved isn't the end. The referenda pallet hands the call
 to the scheduler (`schedule_enactment`) for
@@ -186,8 +187,9 @@ for `After(0)`), dispatched Ok at 17,547,682.
 **Payout.** `treasury.spend_local` doesn't pay anyone: it stores a
 treasury proposal, appends its index to `treasury.approvals` and emits
 `SpendApproved`. The treasury pays approved proposals at the next spend
-period - the blocks divisible by `treasury.spendPeriod` (14,400) - if the
-pot covers them, and removes them. `useSpendPayout`
+period - every `treasury.spendPeriod` blocks, counted from
+`treasury.lastSpendPeriod` (345,600 blocks, 24 days, since runtime 1082;
+14,400 before) - if the pot covers them, and removes them. `useSpendPayout`
 (`lib/query/hooks/use-spend-payout.ts`, logic in
 `lib/governance/payout.ts`) tracks it when the decoded call is a
 `spendLocal` (a `treasury.spend` is claimed by hand, see below):

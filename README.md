@@ -143,7 +143,8 @@
   the 0.1x-6x tiers. "One whale or many holders" at a glance.
 - **Lifecycle from prepare to payout** - Prepare, Decide, Confirm, Enact
   and, for treasury spends, Payout, each with its date and the chain
-  events behind it. Enact follows the scheduler, so an approved referendum
+  events behind it. A `treasury.spend` is claimed from the card once it is
+  enacted: anyone can sign the claim, and the funds go to the beneficiary. Enact follows the scheduler, so an approved referendum
   stays "scheduled" until its call has run. A referendum that waits for
   its decision deposit says so and shows the amount it needs.
 - **Conviction voting** - Aye, Nay or Abstain (a `SplitAbstain` vote that
