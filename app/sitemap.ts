@@ -21,6 +21,7 @@ const PAGES: Array<Pick<Entry, "changeFrequency" | "priority"> & { path: string 
   { path: "/treasury", changeFrequency: "daily", priority: 0.8 },
   { path: "/fellowship", changeFrequency: "daily", priority: 0.7 },
   { path: "/docs", changeFrequency: "monthly", priority: 0.6 },
+  { path: "/install", changeFrequency: "yearly", priority: 0.3 },
   { path: "/moderation-log", changeFrequency: "weekly", priority: 0.3 },
   { path: "/security", changeFrequency: "yearly", priority: 0.3 },
   { path: "/imprint", changeFrequency: "yearly", priority: 0.2 },

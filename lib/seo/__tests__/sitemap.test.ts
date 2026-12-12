@@ -52,6 +52,7 @@ const STATIC = [
   "/treasury",
   "/fellowship",
   "/docs",
+  "/install",
   "/moderation-log",
   "/security",
   "/imprint",

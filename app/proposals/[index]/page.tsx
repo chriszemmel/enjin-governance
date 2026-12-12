@@ -26,6 +26,7 @@ import { TallyBar } from "@/components/governance/tally-bar"
 import { TallyVotesSwiper } from "@/components/governance/tally-votes-swiper"
 import { DecisionSlide } from "@/components/governance/decision-slide"
 import { TrackBadge } from "@/components/governance/track-badge"
+import { AlertsButton } from "@/components/alerts/alerts-button"
 import { VotesList } from "@/components/governance/votes-list"
 import { ParticipationGraph } from "@/components/governance/participation-graph"
 import { AddressLink } from "@/components/governance/address-link"
@@ -392,6 +393,7 @@ export default function ProposalDetailPage() {
                   trackId={ref.trackId ?? historyOngoing?.trackId ?? null}
                 />
                 <WhitelistedChip bytes={inlineCall?.bytes ?? preimageQuery.data?.bytes} />
+                {isOngoing && <AlertsButton index={index} network={chain.id} />}
               </>
             ),
             dates: (

@@ -18,6 +18,7 @@ import {
 import { toast } from "sonner"
 import { Nav } from "@/components/layout/nav"
 import { Footer } from "@/components/layout/footer"
+import { AccountTabs } from "@/components/account/account-tabs"
 import { Avatar } from "@/components/account/avatar"
 import { WalletModal } from "@/components/wallet/wallet-modal"
 import { SignRequestModal } from "@/components/wallet/sign-request-modal"
@@ -186,6 +187,7 @@ export default function AccountPage() {
               here applies to the wallet you&apos;re currently connected with.
             </p>
           </header>
+          <AccountTabs />
 
           {!hydrated ||
           (isWalletConnected && meQuery.isPending) ? (

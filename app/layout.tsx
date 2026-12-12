@@ -5,6 +5,7 @@ import { ThemeProvider } from "@/components/layout/theme-provider"
 import { Toaster } from "@/components/layout/toaster"
 import { QueryProvider } from "@/lib/query/provider"
 import { WalletRestoreMounter } from "@/lib/wallet/restore-mounter"
+import { AlertsRuntime } from "@/components/alerts/alerts-runtime"
 import { env } from "@/lib/env"
 import { APP_DESCRIPTION, APP_NAME, APP_TITLE } from "@/lib/config"
 import { JsonLd, siteJsonLd } from "@/lib/seo/json-ld"
@@ -44,7 +45,11 @@ export const metadata: Metadata = {
   ],
   icons: {
     icon: [{ url: "/favicon.svg", type: "image/svg+xml" }],
+    // The icon an iPhone puts on the Home Screen.
+    apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180" }],
   },
+  // Opens without Safari's bars when added to the Home Screen.
+  appleWebApp: { capable: true, title: "Enjin Gov", statusBarStyle: "black-translucent" },
   // No title, description or url here: Next fills og:title/description and
   // the Twitter ones from each page's own title and description, and the
   // image from the nearest opengraph-image. Setting them here would give
@@ -81,6 +86,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         >
           <QueryProvider>
             <WalletRestoreMounter />
+            <AlertsRuntime />
             {children}
             <Toaster />
           </QueryProvider>

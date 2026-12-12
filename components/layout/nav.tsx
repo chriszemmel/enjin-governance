@@ -7,6 +7,7 @@ import {
   BookOpen,
   ChevronDown,
   CircleUser,
+  Download,
   FileText,
   Landmark,
   Menu,
@@ -19,6 +20,7 @@ import { WalletModal } from "@/components/wallet/wallet-modal"
 import { ThemeToggle } from "@/components/layout/theme-toggle"
 import { NetworkSwitcher } from "@/components/layout/network-switcher"
 import { EnjinLogo } from "@/components/layout/enjin-logo"
+import { NotificationBell } from "@/components/alerts/notification-bell"
 import {
   Sheet,
   SheetContent,
@@ -152,23 +154,27 @@ export function Nav() {
               </span>
             </Link>
 
-            <button
-              onClick={() => setDesktopOpen(true)}
-              className="hidden md:inline-flex items-center justify-center w-10 h-10 rounded-lg text-muted-foreground hover:text-foreground hover:bg-surface-1 transition-colors"
-              aria-label="Open menu"
-              aria-expanded={desktopOpen}
-            >
-              <Menu className="w-5 h-5" />
-            </button>
+            {/* The bell sits next to the menu button on every width. */}
+            <div className="flex items-center gap-1">
+              <NotificationBell />
+              <button
+                onClick={() => setDesktopOpen(true)}
+                className="hidden md:inline-flex items-center justify-center w-10 h-10 rounded-lg text-muted-foreground hover:text-foreground hover:bg-surface-1 transition-colors"
+                aria-label="Open menu"
+                aria-expanded={desktopOpen}
+              >
+                <Menu className="w-5 h-5" />
+              </button>
 
-            <button
-              onClick={() => setMobileOpen(!mobileOpen)}
-              className="md:hidden p-2 rounded-lg text-muted-foreground hover:text-foreground"
-              aria-label={mobileOpen ? "Close menu" : "Open menu"}
-              aria-expanded={mobileOpen}
-            >
-              {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-            </button>
+              <button
+                onClick={() => setMobileOpen(!mobileOpen)}
+                className="md:hidden p-2 rounded-lg text-muted-foreground hover:text-foreground"
+                aria-label={mobileOpen ? "Close menu" : "Open menu"}
+                aria-expanded={mobileOpen}
+              >
+                {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+              </button>
+            </div>
           </div>
         </div>
 
@@ -176,7 +182,8 @@ export function Nav() {
           <div className="md:hidden bg-background border-b border-border px-4 pb-4">
             <nav className="flex flex-col gap-1 pt-2">
               {links.map((link) => {
-                const active = pathname === link.href
+                const active =
+                  pathname === link.href || pathname.startsWith(link.href + "/")
                 return (
                   <Link
                     key={link.href}
@@ -257,6 +264,14 @@ export function Nav() {
                   <span className="text-xs text-muted-foreground">Theme</span>
                   <ThemeToggle />
                 </div>
+                <Link
+                  href="/install"
+                  onClick={() => setMobileOpen(false)}
+                  className="flex items-center gap-2 px-1 py-2 text-xs text-muted-foreground"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  Install the app
+                </Link>
               </div>
             </nav>
           </div>
@@ -377,6 +392,14 @@ export function Nav() {
               <span className="text-xs text-muted-foreground">Theme</span>
               <ThemeToggle />
             </div>
+            <Link
+              href="/install"
+              onClick={() => setDesktopOpen(false)}
+              className="flex items-center gap-2 px-1 py-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
+            >
+              <Download className="w-3.5 h-3.5" />
+              Install the app
+            </Link>
           </div>
         </SheetContent>
       </Sheet>
