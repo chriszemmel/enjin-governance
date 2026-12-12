@@ -67,16 +67,23 @@ const PROCESSORS: { name: string; purpose: string; where: string; when: string }
   },
   {
     name: "Telegram",
-    purpose: "Notifying maintainers of new security reports and moderators of new content reports",
+    purpose:
+      "Notifying maintainers of new security reports and moderators of new content reports; sending alerts to a chat you connected",
     where: "Global",
-    when: "Always",
+    when: "Always for maintainer notices; for alerts only if you connect Telegram",
+  },
+  {
+    name: "Your browser's push service (Google, Apple, Mozilla or Microsoft)",
+    purpose: "Delivering push alerts to your device (encrypted)",
+    where: "Global",
+    when: "Only if you turn on push",
   },
 ]
 
 export default function PrivacyPage() {
   const op = getOperator()
   return (
-    <LegalPage title="Privacy policy" subtitle="Datenschutzerklärung" updated="26 September 2026">
+    <LegalPage title="Privacy policy" subtitle="Datenschutzerklärung" updated="12 December 2026">
       <section className="space-y-2">
         <h2>1. Who is responsible</h2>
         <p>
@@ -92,7 +99,7 @@ export default function PrivacyPage() {
         <ul>
           <li>No tracking, no analytics, no advertising, no sale of data.</li>
           <li>
-            Only cookies and browser storage that the site needs to work (see section 11), so there
+            Only cookies and browser storage that the site needs to work (see section 12), so there
             is no consent banner.
           </li>
           <li>
@@ -199,11 +206,50 @@ export default function PrivacyPage() {
       </section>
 
       <section className="space-y-2">
-        <h2>11. Cookies and browser storage</h2>
+        <h2>11. Alerts and the app</h2>
+        <p>
+          Alerts are optional and off until you turn one on. They need no account. When you turn
+          on an alert, follow a referendum or connect a channel, we store an alert profile: your
+          choices, the referenda you follow, your time zone (for quiet hours) and a rough label of
+          the browser (for example &quot;Chrome on Android&quot;). A cookie holds a random key to
+          that profile; we store only a hash of it. If you link your wallet, its public key is
+          stored with the profile so that your choices follow you to other devices.
+        </p>
+        <ul>
+          <li>
+            Push: we store the address and keys your browser&apos;s push service (Google, Apple,
+            Mozilla or Microsoft) issued for this site, and send alerts through that service,
+            encrypted for your device. The push service sees your device and when an alert is
+            sent, not its text.
+          </li>
+          <li>
+            Telegram: if you connect a chat, we store its chat ID and the name and username it
+            showed, and send alerts to it through Telegram. Telegram processes these messages
+            under its own terms.
+          </li>
+          <li>
+            The list behind the bell and the record of sent alerts are kept for 30 days.
+          </li>
+        </ul>
+        <p>
+          Installing the site as an app stores nothing with us; the app is this website in its own
+          window. You can disconnect a channel at any time and remove everything with{" "}
+          <span className="font-medium">Delete my alert data</span> under{" "}
+          <Link href="/account/notifications">Account, Notifications</Link>. Legal basis: Art.
+          6(1)(b) GDPR (providing a feature you asked for).
+        </p>
+      </section>
+
+      <section className="space-y-2">
+        <h2>12. Cookies and browser storage</h2>
         <ul>
           <li>
             <span className="font-mono text-xs">enjin-governance:session</span> - keeps you signed
             in (HTTP-only, 30 days).
+          </li>
+          <li>
+            <span className="font-mono text-xs">enjin-governance:alerts</span> - opens your alert
+            settings, only once you turn on an alert (HTTP-only, one year).
           </li>
           <li>A site-access cookie, only while the site is password protected.</li>
           <li>Browser storage for your wallet connection, chosen network and colour theme.</li>
@@ -216,7 +262,7 @@ export default function PrivacyPage() {
       </section>
 
       <section className="space-y-2">
-        <h2>12. Service providers and transfers</h2>
+        <h2>13. Service providers and transfers</h2>
         <p>
           We use the following providers. The site, its database, file storage and rate limiter run
           in the USA. Where data is processed outside the EU/EEA, the transfer is based on an
@@ -254,7 +300,7 @@ export default function PrivacyPage() {
       </section>
 
       <section className="space-y-2">
-        <h2>13. How long we keep data</h2>
+        <h2>14. How long we keep data</h2>
         <ul>
           <li>Sessions: until they expire (30 days) or you sign out.</li>
           <li>Profiles, comments and files: until you or we delete them.</li>
@@ -266,7 +312,7 @@ export default function PrivacyPage() {
       </section>
 
       <section className="space-y-2">
-        <h2>14. Your rights</h2>
+        <h2>15. Your rights</h2>
         <p>
           You have the right to access (Art. 15 GDPR), rectification (Art. 16), erasure (Art. 17),
           restriction of processing (Art. 18), data portability (Art. 20) and to object to
@@ -277,7 +323,7 @@ export default function PrivacyPage() {
       </section>
 
       <section className="space-y-2">
-        <h2>15. Changes</h2>
+        <h2>16. Changes</h2>
         <p>
           We update this policy when the site changes. The date at the top shows the current
           version.

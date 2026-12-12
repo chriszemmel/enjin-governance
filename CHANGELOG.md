@@ -3,6 +3,34 @@
 All notable changes to Enjin Governance. Versions follow
 [semantic versioning](https://semver.org/); dates are UTC.
 
+## Unreleased
+
+- **Alerts about referenda (off by default):** with `NEXT_PUBLIC_ALERTS=ON`
+  a bell in the navigation lists what happened, an ongoing referendum has an
+  **Alerts** button (status changes, a reminder 24 hours before the decision
+  period ends, votes, withdrawn votes, comments), and **Account →
+  Notifications** chooses what to hear about and where: the bell, push on
+  this device, a Telegram chat. No account is needed; the choices are kept
+  for the browser, and linking a wallet carries them to other devices and
+  follows referenda the wallet voted on or submitted. Quiet hours hold push
+  and Telegram until the morning, busy kinds stop at 40 a day per channel,
+  and several alerts at once arrive as one summary. Push says it works only
+  after the device itself reported a test alert. A Telegram chat is linked
+  only after a tap in the chat and a yes on the website. **Delete my alert
+  data** removes everything. Needs migration `017`, `CRON_SECRET` and a
+  scheduler; see `docs/DEPLOYMENT.md`.
+- **Install the app:** `/install` shows how to add the site to the Home
+  Screen or the desktop for the device at hand (iPhone and iPad, Android,
+  computer), with a one-tap install where the browser offers one. The
+  manifest has PNG and maskable icons and shortcuts to Proposals and
+  Treasury. The app is the same website in its own window; nothing is
+  stored offline.
+- **Backups and alerts:** a backup keeps alert profiles, follows, push
+  devices and Telegram links, and leaves out link codes, the 30-day alert
+  log and the detector's position.
+- The privacy policy describes alerts, their cookie and the push and
+  Telegram services.
+
 ## 2.0.9 - 2026-12-04
 
 - **Claim a `treasury.spend` payout:** since runtime 1082 a `spend_local`

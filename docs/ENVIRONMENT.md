@@ -53,6 +53,8 @@ don't set. It decides what counts as production for the public-URL check
 | Automatic content checks | `ANTHROPIC_API_KEY`, migration `012`, switched on by an admin |
 | Rate limits shared across instances | `KV_REST_API_URL` and `KV_REST_API_TOKEN` |
 | Telegram notices | `TELEGRAM_BOT_TOKEN` and a chat ID |
+| Alerts (bell, push, the app) | `NEXT_PUBLIC_ALERTS=ON`, the database with migration `017`, `CRON_SECRET` and a scheduler |
+| Alerts in Telegram | The above, a bot token and `TELEGRAM_WEBHOOK_SECRET` |
 | A public deployment | `NEXT_PUBLIC_APP_URL`, `LEGAL_*`, `NEXT_PUBLIC_SITE_MAINTAINER`, `NEXT_PUBLIC_SOURCE_URL` |
 
 **Moderation → Status** shows admins whether the database, storage, public
@@ -146,6 +148,22 @@ never fails a request.
 
 Admins can check the setup with **Send test message** in **Moderation →
 Status**, which posts to the moderators' chat.
+
+## Alerts and the app
+
+Alerts tell people about referenda: in the bell on the site, as push on a
+device, in a Telegram chat. They need no account. See
+[`DEPLOYMENT.md`](DEPLOYMENT.md#alerts-optional) for the setup.
+
+| Variable | Notes |
+|---|---|
+| `NEXT_PUBLIC_ALERTS` | `ON` or `OFF` (default). One switch for the page and the server. Off: no bell, no Alerts button, every alert route answers 503 and `/sw.js` serves a worker that removes itself. Inlined at build time: redeploy after a change. Alerts cover the network of `NEXT_PUBLIC_DEFAULT_NETWORK`. |
+| `CRON_SECRET` | At least 16 characters. `GET /api/cron/watch` runs one detector tick when called with `Authorization: Bearer <secret>`; without the variable it answers 503. Vercel Cron sends this header by itself when the variable is set. |
+| `TELEGRAM_ALERTS_BOT_TOKEN` | Bot that sends alerts to people's own chats. Unset: `TELEGRAM_BOT_TOKEN` is used, so one bot does both. A separate bot keeps people's chats apart from the maintainers' notices. |
+| `TELEGRAM_WEBHOOK_SECRET` | 16 to 256 characters of `A-Z a-z 0-9 _ -`. Telegram sends it with every call to `/api/telegram/webhook` (the `secret_token` of `setWebhook`). Without it the webhook answers 503 and nobody can connect a chat. |
+
+Push needs no variable: the VAPID key pair is made on first use and kept in
+the database (`alert_keys`). Its contact address is `LEGAL_CONTACT_EMAIL`.
 
 ## Legal pages and footer
 

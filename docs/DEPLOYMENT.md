@@ -108,6 +108,7 @@ keeps working from the chain.
 | `014_fellowship_referenda.sql` | Which referenda pallet a proposal's index counts in (`referenda` or `fellowshipReferenda`): F#N and #N are different referenda, so an index is unique per network and pallet; the same column on moderation actions |
 | `015_drop_proposer_signature.sql` | Drops the never-written `proposals.proposer_signature`. **Only after 2.0 is deployed** (below) |
 | `016_moderation_quarantine.sql` | Where a withheld file sits in quarantine (`moderation_state.quarantine_key`). **Before deploying** the release that uses it: until then held uploads are refused with "try again" and hiding a file fails |
+| `017_alerts.sql` | Alert profiles, follows, push devices, Telegram links, events and deliveries. Additive: apply before or after the deploy. Without it the alert routes answer 503 |
 
 To apply them by hand instead, run each file in order with
 `psql "$DATABASE_URL_UNPOOLED" -f scripts/<file>`. Choose one method:
@@ -181,6 +182,12 @@ database before running anything. Two ways on:
 | `moderation_suspensions` | Posting pauses set by admins, by public key. |
 | `moderation_settings` | Key-value rows: the content-check settings (`content_scan`), the content-check health record (`content_scan_health`), and once-per-window gates shared by all servers (`slot:telegram_test` for the Telegram test message, `slot:notice:content_scan_health` for the daily content-check alert). |
 | `moderation_scan_usage` | Checks and tokens per day, model and kind, for the daily limit and the cost shown to admins. |
+| `alert_profiles`, `alert_devices` | An alert profile (settings, time zone, optionally a wallet's public key) and the browsers that open it, by the SHA-256 of a cookie secret. |
+| `alert_follows` | The referenda a profile follows and what it wants to hear about each. |
+| `alert_push_subscriptions`, `alert_telegram` | Where alerts go: a browser's push subscription, a linked Telegram chat. |
+| `alert_keys` | The VAPID key pair for push and the bot's username. |
+| `alert_events`, `alert_deliveries` | What happened on chain and what was sent to whom; the bell's list. Kept 30 days. |
+| `alert_cursors`, `alert_link_codes`, `alert_push_tests`, `alert_telegram_updates` | The detector's position and short-lived helpers. |
 | `_migrations` | Files applied by `pnpm db:migrate`. |
 
 There is no migration framework by design: flat, forward-only SQL files
@@ -352,6 +359,61 @@ The next check that gets an answer clears the record. Outages and items
 rejected as input leave it alone. To limit database writes, each server
 keeps the record in memory, re-reads it every 5 minutes, and refreshes
 "last seen" at most every 15 minutes.
+
+## Alerts (optional)
+
+Alerts are off until `NEXT_PUBLIC_ALERTS=ON`. With them on, the navigation
+shows a bell, an ongoing referendum an **Alerts** button, and **Account →
+Notifications** the settings. `/install` explains installing the site as
+an app and works with alerts on or off.
+
+1. Apply migration `017` (`pnpm db:migrate`).
+2. Set `NEXT_PUBLIC_ALERTS=ON` and a `CRON_SECRET`, then redeploy.
+3. Call the detector every five minutes. On Vercel, add a cron job to
+   `vercel.json` (the Hobby plan runs a cron job at most once a day):
+
+   ```json
+   { "crons": [{ "path": "/api/cron/watch", "schedule": "*/5 * * * *" }] }
+   ```
+
+   Any other scheduler works too:
+   `curl -H "Authorization: Bearer $CRON_SECRET" https://<site>/api/cron/watch`.
+   Without a scheduler alerts still arrive, but only while somebody has
+   the site open: an open page runs a tick when the last one is older than
+   five minutes.
+4. For Telegram, create a bot with @BotFather (or reuse the notices bot),
+   set `TELEGRAM_ALERTS_BOT_TOKEN` and `TELEGRAM_WEBHOOK_SECRET`, redeploy,
+   then point the bot at the site once:
+
+   ```bash
+   curl "https://api.telegram.org/bot<token>/setWebhook" \
+     -d "url=https://<site>/api/telegram/webhook" \
+     -d "secret_token=<TELEGRAM_WEBHOOK_SECRET>" \
+     -d 'allowed_updates=["message","callback_query"]'
+   ```
+
+   A bot has one webhook, so a preview deployment and production need
+   separate bots.
+
+What to know:
+
+- The detector watches the default network only. Its first run starts at
+  the newest block, so nothing old is announced. A tick reads at most 200
+  blocks (the public RPC keeps about 250 blocks of state): after a gap of
+  more than 20 minutes the older blocks are skipped and the tick reports
+  them as `missedBlocks`.
+- Vercel's Deployment Protection on preview deployments blocks Telegram and
+  an outside scheduler. The site's own password gate lets both through;
+  each checks its own secret.
+- Push needs HTTPS and, on iPhone and iPad, the site added to the Home
+  Screen (iOS 16.4 or newer). The settings page says so and shows the
+  steps.
+- Backups contain alert profiles, follows, push devices, Telegram links
+  and the push key, but not link codes, the 30-day logs or the detector's
+  position. After a restore the bell starts empty and the detector starts
+  at the newest block.
+- To switch alerts off, set `NEXT_PUBLIC_ALERTS=OFF` and redeploy. Browsers
+  that registered the push worker get one that removes itself.
 
 ## Legal pages and footer
 
