@@ -22,6 +22,15 @@ export const EXCLUDED_TABLES: Record<string, string> = {
   auth_nonces: "Short-lived secrets: sign-in challenges that expire within minutes.",
   wallet_sessions:
     "Short-lived secrets: sign-in session tokens (hashed), with IP addresses and user agents. Everyone signs in again after a restore.",
+  alert_link_codes: "Short-lived secrets: Telegram link codes (hashed) that expire within minutes.",
+  alert_push_tests: "Short-lived secrets: test alert receipts (hashed) that expire within minutes.",
+  alert_telegram_updates: "Short-lived: ids of Telegram updates already handled, kept two days.",
+  alert_events:
+    "The 30-day log of what alerts were about. It fills again as things happen on chain.",
+  alert_deliveries:
+    "The 30-day log of sent alerts and the bell's list. After a restore the bell starts empty.",
+  alert_cursors:
+    "Where the alert detector stopped reading. After a restore it starts at the newest block, so nothing old is announced.",
 }
 
 /** The migration ledger goes into manifest.json, not db/. */

@@ -32,6 +32,18 @@ describe("migrations", () => {
     `
     expect(rows.map((r) => r.tablename)).toEqual([
       "_migrations",
+      "alert_cursors",
+      "alert_deliveries",
+      "alert_devices",
+      "alert_events",
+      "alert_follows",
+      "alert_keys",
+      "alert_link_codes",
+      "alert_profiles",
+      "alert_push_subscriptions",
+      "alert_push_tests",
+      "alert_telegram",
+      "alert_telegram_updates",
       "auth_nonces",
       "comment_reactions",
       "comments",
@@ -102,6 +114,7 @@ describe("migrations", () => {
       "014_fellowship_referenda.sql",
       "015_drop_proposer_signature.sql",
       "016_moderation_quarantine.sql",
+      "017_alerts.sql",
     ])
   })
 

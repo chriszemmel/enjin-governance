@@ -43,6 +43,21 @@ export const env = createEnv({
     // never hidden automatically.
     ANTHROPIC_API_KEY: z.string().optional(),
 
+    // Alerts (Account > Notifications). NEXT_PUBLIC_ALERTS below switches
+    // the feature on; these are its optional parts.
+    // The scheduler calls /api/cron/watch with `Authorization: Bearer <this>`.
+    CRON_SECRET: z.string().min(16).optional(),
+    // The bot that sends alerts. Falls back to TELEGRAM_BOT_TOKEN, so one
+    // bot can do both; a separate bot keeps user alerts and operator
+    // notices apart.
+    TELEGRAM_ALERTS_BOT_TOKEN: z.string().optional(),
+    // Telegram repeats this in a header of every webhook call (setWebhook's
+    // secret_token). Without it the webhook route answers 503.
+    TELEGRAM_WEBHOOK_SECRET: z
+      .string()
+      .regex(/^[A-Za-z0-9_-]{16,256}$/, "16-256 characters of A-Z a-z 0-9 _ -")
+      .optional(),
+
     // Cloudflare R2 - bucket `enjin-governance` holds:
     //   proposals/{network}/{uuid}/proposal.json
     //   proposals/{network}/{uuid}/media/{filename}
@@ -63,6 +78,11 @@ export const env = createEnv({
     // (required by the AGPL for people using the running site).
     NEXT_PUBLIC_SITE_MAINTAINER: z.string().default("Chris Zemmel"),
     NEXT_PUBLIC_SOURCE_URL: httpOrHttpsUrl.default("https://github.com/chriszemmel/enjin-governance"),
+
+    // Alerts and the installable app: the bell, Account > Notifications,
+    // the Alerts button, the service worker. OFF hides all of it and makes
+    // the service worker remove itself on the next visit.
+    NEXT_PUBLIC_ALERTS: z.enum(["ON", "OFF"]).default("OFF"),
 
     NEXT_PUBLIC_DEFAULT_NETWORK: z
       .enum(["enjin-relay", "canary-relay"])
@@ -108,6 +128,9 @@ export const env = createEnv({
     LEGAL_CONTACT_PHONE: process.env.LEGAL_CONTACT_PHONE,
     LEGAL_VAT_ID: process.env.LEGAL_VAT_ID,
     ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY,
+    CRON_SECRET: process.env.CRON_SECRET,
+    TELEGRAM_ALERTS_BOT_TOKEN: process.env.TELEGRAM_ALERTS_BOT_TOKEN,
+    TELEGRAM_WEBHOOK_SECRET: process.env.TELEGRAM_WEBHOOK_SECRET,
 
     R2_ACCOUNT_ID: process.env.R2_ACCOUNT_ID,
     R2_ACCESS_KEY_ID: process.env.R2_ACCESS_KEY_ID,
@@ -119,6 +142,7 @@ export const env = createEnv({
     NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,
     NEXT_PUBLIC_SITE_MAINTAINER: process.env.NEXT_PUBLIC_SITE_MAINTAINER,
     NEXT_PUBLIC_SOURCE_URL: process.env.NEXT_PUBLIC_SOURCE_URL,
+    NEXT_PUBLIC_ALERTS: process.env.NEXT_PUBLIC_ALERTS,
     NEXT_PUBLIC_DEFAULT_NETWORK: process.env.NEXT_PUBLIC_DEFAULT_NETWORK,
     NEXT_PUBLIC_ENJIN_RELAY_WSS: process.env.NEXT_PUBLIC_ENJIN_RELAY_WSS,
     NEXT_PUBLIC_ENJIN_RELAY_FALLBACK_WSS: process.env.NEXT_PUBLIC_ENJIN_RELAY_FALLBACK_WSS,

@@ -353,6 +353,12 @@ describe("creating a backup", () => {
     expect(manifest.database.excluded_tables).toEqual([
       { name: "auth_nonces", reason: expect.stringContaining("Short-lived secrets") },
       { name: "wallet_sessions", reason: expect.stringContaining("Short-lived secrets") },
+      { name: "alert_link_codes", reason: expect.stringContaining("Short-lived secrets") },
+      { name: "alert_push_tests", reason: expect.stringContaining("Short-lived secrets") },
+      { name: "alert_telegram_updates", reason: expect.stringContaining("Short-lived") },
+      { name: "alert_events", reason: expect.stringContaining("30-day log") },
+      { name: "alert_deliveries", reason: expect.stringContaining("30-day log") },
+      { name: "alert_cursors", reason: expect.stringContaining("detector") },
     ])
 
     // Every application table but the excluded ones and the ledger.
@@ -360,7 +366,9 @@ describe("creating a backup", () => {
       await db.sql`SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY 1`
     ).map((r) => r.tablename as string)
     const backedUp = tables.filter(
-      (t) => !["_migrations", "auth_nonces", "wallet_sessions"].includes(t),
+      (t) =>
+        !["_migrations", "auth_nonces", "wallet_sessions"].includes(t) &&
+        !/^alert_(link_codes|push_tests|telegram_updates|events|deliveries|cursors)$/.test(t),
     )
     expect(backedUp.length).toBeGreaterThan(10)
     expect(

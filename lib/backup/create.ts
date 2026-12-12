@@ -220,8 +220,10 @@ Contents
       : "uploaded files, thumbnails and avatars were not included."
   }
 
-Not included: ${Object.keys(EXCLUDED_TABLES).join(" and ")} (sign-in sessions and
-sign-in challenges). Everyone signs in again after a restore.
+Not included: ${Object.keys(EXCLUDED_TABLES).join(", ")} (sign-in sessions and
+challenges, and the short-lived side of alerts: link codes, the log of sent
+alerts, the detector's position). Everyone signs in again after a restore;
+alert settings, follows and connected devices are kept.
 
 Tables (rows): ${a.tables.map((t) => `${t.name} (${t.rows})`).join(", ")}.
 

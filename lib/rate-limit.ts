@@ -247,4 +247,14 @@ export const RATE_LIMITS = {
   // brute-force target, so cap attempts per IP - loose enough for a genuine
   // user who mistypes, tight enough that guessing the password is infeasible.
   siteUnlock: { scope: "site-unlock", limit: 10, windowMs: 300_000 },
+  // Alert settings need no account, so they are capped per IP: saving
+  // switches, following a referendum, registering a push device.
+  alertsWrite: { scope: "alerts-write", limit: 60, windowMs: 300_000 },
+  // The bell polls about once a minute per open tab.
+  alertsRead: { scope: "alerts-read", limit: 240, windowMs: 300_000 },
+  // Each link code and each test alert makes the server call out.
+  alertsTelegramLink: { scope: "alerts-telegram-link", limit: 6, windowMs: 600_000 },
+  alertsPushTest: { scope: "alerts-push-test", limit: 6, windowMs: 300_000 },
+  // Telegram's own calls, across all chats.
+  alertsWebhook: { scope: "alerts-webhook", limit: 600, windowMs: 60_000 },
 } as const

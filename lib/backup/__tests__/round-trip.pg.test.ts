@@ -33,6 +33,18 @@ const BIG_BLOCK = "9007199254740993" // 2^53 + 1: not a safe JavaScript number
 const AMOUNT = "123456789012345678901234567890"
 const REPORT_DETAILS = '{"big": 12345678901234567890123, "tag": "$json$", "list": [1, 2.5, null]}'
 
+/** Never in a backup: short-lived secrets and logs (lib/backup/database.ts). */
+const EXCLUDED = [
+  "auth_nonces",
+  "wallet_sessions",
+  "alert_link_codes",
+  "alert_push_tests",
+  "alert_telegram_updates",
+  "alert_events",
+  "alert_deliveries",
+  "alert_cursors",
+]
+
 type Sql = typeof source.sql
 
 async function seed(sql: Sql) {
@@ -136,6 +148,47 @@ async function seed(sql: Sql) {
            ('a_string', '"just text $json$"', NULL),
            ('a_null', 'null', NULL),
            ('a_number', '12345678901234567890.123456789', NULL)`
+  // Alerts: the profile, its devices, follows and channels are kept; link
+  // codes, receipts and the logs are not.
+  const [profile] = await sql`
+    INSERT INTO alert_profiles (public_key, settings, time_zone)
+    VALUES (${"ab".repeat(32)}, '{"voteMode": "large", "note": "$json$"}', 'Europe/Berlin')
+    RETURNING id`
+  await sql`
+    INSERT INTO alert_devices (token_hash, profile_id, label)
+    VALUES (${"e".repeat(64)}, ${profile!.id}, 'Chrome on Android')`
+  await sql`
+    INSERT INTO alert_follows (profile_id, network, referendum_index, kinds, source)
+    VALUES (${profile!.id}, 'enjin-relay', 42, '{"status": true, "votes": false}', 'button')`
+  await sql`
+    INSERT INTO alert_telegram (profile_id, chat_id, name, username)
+    VALUES (${profile!.id}, ${BIG_BLOCK}, 'Example User 🦄', 'example_user')`
+  const [device] = await sql`
+    INSERT INTO alert_push_subscriptions (profile_id, endpoint, p256dh, auth, label)
+    VALUES (${profile!.id}, 'https://fcm.googleapis.com/fcm/send/abc', 'p256dh-key', 'auth-key',
+            'Chrome on Android')
+    RETURNING id`
+  await sql`
+    INSERT INTO alert_keys (name, value)
+    VALUES ('push.vapid', '{"publicKey": "pub", "privateKey": "priv"}')`
+  await sql`
+    INSERT INTO alert_link_codes (code_hash, profile_id, expires_at)
+    VALUES ('link-code-secret', ${profile!.id}, NOW() + INTERVAL '10 minutes')`
+  await sql`
+    INSERT INTO alert_push_tests (token_hash, subscription_id)
+    VALUES ('receipt-secret', ${device!.id})`
+  await sql`INSERT INTO alert_telegram_updates (update_id) VALUES (${BIG_BLOCK})`
+  const [event] = await sql`
+    INSERT INTO alert_events (network, kind, referendum_index, payload, block_number, dedupe_key)
+    VALUES ('enjin-relay', 'status', 42, '{"status": "approved"}', ${BIG_BLOCK},
+            'enjin-relay:status:42:approved:1')
+    RETURNING id`
+  await sql`
+    INSERT INTO alert_deliveries (event_id, profile_id, channel, status)
+    VALUES (${event!.id}, ${profile!.id}, 'bell', 'sent')`
+  await sql`
+    INSERT INTO alert_cursors (network, source, position) VALUES ('enjin-relay', 'blocks', ${BIG_BLOCK})`
+
   // More than one page, keyed by (day, model, kind).
   await sql`
     INSERT INTO moderation_scan_usage (day, model, kind, checks, input_tokens, output_tokens)
@@ -189,15 +242,14 @@ describe("backup round trip", () => {
   it("writes every table but the excluded ones, with exact values", async () => {
     const files = await backup()
     const expected = (await tableNames(source.pg)).filter(
-      (t) => !["_migrations", "auth_nonces", "wallet_sessions"].includes(t),
+      (t) => !["_migrations", ...EXCLUDED].includes(t),
     )
     const tableFiles = Object.keys(files).filter((p) => /^db\/.+\.json$/.test(p))
     expect(tableFiles.sort()).toEqual(expected.map((t) => `db/${t}.json`).sort())
 
     const manifest = JSON.parse(strFromU8(files["manifest.json"]!))
     expect(manifest.database.excluded_tables.map((t: { name: string }) => t.name)).toEqual([
-      "auth_nonces",
-      "wallet_sessions",
+      ...EXCLUDED,
     ])
     expect(manifest.migrations.map((m: { filename: string }) => m.filename)).toEqual(
       source.migrations,
@@ -257,7 +309,7 @@ describe("backup round trip", () => {
     await target.pg.exec(script)
     for (const t of await tableNames(source.pg)) {
       if (t === "_migrations") continue
-      const expected = ["auth_nonces", "wallet_sessions"].includes(t)
+      const expected = EXCLUDED.includes(t)
         ? []
         : await rowsOf(source.pg, t)
       expect(await rowsOf(target.pg, t), t).toEqual(expected)
