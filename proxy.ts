@@ -16,6 +16,7 @@ import { NETWORK_HINT_HEADER, networkHint } from "@/lib/seo/network-hint"
 function isPrivatePath(pathname: string): boolean {
   return (
     /^\/(api|account|create|moderation|unlock)(\/|$)/.test(pathname) ||
+    pathname === "/sw.js" ||
     /^\/proposals\/[^/]+\/edit(\/|$)/.test(pathname) ||
     pathname.startsWith("/r/")
   )
@@ -140,7 +141,17 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     // these; listing them here keeps them open if the matcher changes.
     pathname === "/robots.txt" ||
     pathname === "/sitemap.xml" ||
-    pathname === "/manifest.webmanifest"
+    pathname === "/manifest.webmanifest" ||
+    // The app icons a phone fetches when the site is added to the home
+    // screen, and the service worker (a worker cannot follow the redirect
+    // to the gate).
+    pathname.startsWith("/icons/") ||
+    pathname === "/sw.js" ||
+    // Called by machines that have no gate cookie; each checks its own
+    // secret (the cron bearer, Telegram's header, a single-use token).
+    pathname === "/api/cron/watch" ||
+    pathname === "/api/telegram/webhook" ||
+    pathname === "/api/notify/push/receipt"
   ) {
     return pass(request, true)
   }
