@@ -122,8 +122,10 @@ function UnlockInner() {
 function UnlockShell({ children }: { children?: React.ReactNode }) {
   return (
     <main className="relative min-h-screen flex items-center justify-center px-4 py-16 bg-background overflow-hidden">
-      <div className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[700px] h-[700px] rounded-full bg-primary/10 blur-[140px]" />
-      <div className="pointer-events-none absolute top-1/4 left-1/2 -translate-x-1/2 w-[360px] h-[260px] rounded-full bg-primary/15 blur-[100px]" />
+      {/* Radial gradients rather than blur filters, which WebKit redraws
+          slowly (see the home page's hero). */}
+      <div className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[1260px] h-[1260px] bg-radial-[closest-side] from-primary/10 via-primary/5 via-62% to-transparent" />
+      <div className="pointer-events-none absolute top-[calc(25%-200px)] left-1/2 -translate-x-1/2 w-[760px] h-[660px] bg-radial-[closest-side] from-primary/15 via-primary/[0.075] via-62% to-transparent" />
 
       <div className="relative w-full max-w-md">
         <div className="rounded-2xl border border-purple-border/60 bg-card/80 backdrop-blur-md shadow-2xl shadow-black/30 p-6 sm:p-8">

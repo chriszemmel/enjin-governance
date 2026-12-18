@@ -48,7 +48,8 @@ export function usePreimage(
   const active = useActiveChain()
   const target = chain ?? active
   const apiQuery = useApi(target)
-  const archiveApi = useArchiveApi(target)
+  // Only a decided referendum (atBlock given) can need the archive.
+  const archiveApi = useArchiveApi(target, atBlock != null)
   return useQuery<DecodedPreimage | null>({
     queryKey: ["preimage", target.id, ref?.hash, ref?.len, atBlock ?? null],
     queryFn: async () => {
@@ -113,7 +114,8 @@ export function useInlineCall(
   const target = chain ?? active
   const liveApi = useApi(target)
   // History comes from the archive endpoint, so its old runtimes do too.
-  const archiveApi = useArchiveApi(target)
+  // A live referendum decodes with the live runtime and never opens it.
+  const archiveApi = useArchiveApi(target, atBlock != null)
   const apiQuery = atBlock != null ? archiveApi : liveApi
   const liveSpec = useSpecVersion(target)
   const specVersion = atBlock != null ? null : liveSpec

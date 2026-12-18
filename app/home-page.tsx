@@ -49,8 +49,11 @@ export function HomePage() {
 
       <main>
         <section className="relative pt-32 pb-24 px-4 sm:px-6 lg:px-8 overflow-hidden">
-          <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[800px] h-[500px] rounded-full bg-primary/5 blur-[120px] pointer-events-none" />
-          <div className="absolute top-20 left-1/2 -translate-x-1/2 w-[400px] h-[300px] rounded-full bg-primary/8 blur-[80px] pointer-events-none" />
+          {/* Radial gradients, not blurred ellipses: WebKit can be slow to
+              redraw a large blur filter when something over it repaints,
+              such as the mobile menu. */}
+          <div className="absolute -top-60 left-1/2 -translate-x-1/2 w-[1280px] h-[980px] bg-radial-[closest-side] from-primary/5 via-primary/[0.025] via-62% to-transparent pointer-events-none" />
+          <div className="absolute -top-20 left-1/2 -translate-x-1/2 w-[720px] h-[620px] bg-radial-[closest-side] from-primary/8 via-primary/[0.04] via-62% to-transparent pointer-events-none" />
 
           <div className="max-w-5xl mx-auto text-center relative">
             <HeroPill
