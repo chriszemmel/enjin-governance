@@ -3,6 +3,18 @@
 All notable changes to Enjin Governance. Versions follow
 [semantic versioning](https://semver.org/); dates are UTC.
 
+## Unreleased
+
+- **The mobile menu answers right after the home page loads:** every
+  proposal card opened a second connection, to the archive node, even for a
+  live referendum that never reads the past. Decoding that connection's
+  runtime metadata held the main thread for a second or more on a phone, and
+  a tap on the menu waited until it was done. The archive node is now
+  opened only for a decided referendum's call.
+- **Lighter glow behind the hero:** the glows on the home and unlock pages
+  are radial gradients instead of blurred ellipses, which WebKit can be slow
+  to redraw when something over them changes. They look the same.
+
 ## 2.0.9 - 2026-12-04
 
 - **Claim a `treasury.spend` payout:** since runtime 1082 a `spend_local`
