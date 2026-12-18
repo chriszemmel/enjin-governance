@@ -14,6 +14,9 @@ All notable changes to Enjin Governance. Versions follow
 - **Lighter glow behind the hero:** the glows on the home and unlock pages
   are radial gradients instead of blurred ellipses, which WebKit can be slow
   to redraw when something over them changes. They look the same.
+- **The 404 page fits the screen on phones:** it was as tall as the screen
+  with the browser's toolbars hidden, so on an iPhone it scrolled and its
+  content sat below the middle.
 
 ## 2.0.9 - 2026-12-04
 
